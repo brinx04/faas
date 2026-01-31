@@ -1,0 +1,10 @@
+# Node / Frontend
+faas-frontend/node_modules
+faas-frontend/dist
+
+# Java / Backend
+faas-platform/target
+
+# IDE / OS
+.vscode
+.DS_Store
