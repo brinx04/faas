@@ -4,7 +4,6 @@ public enum JobStatus {
     PENDING,
     RUNNING,
     COMPLETED,
-    FAILED_COMPILATION,
-    FAILED_RUNTIME,
+    FAILED,
     TIMEOUT
 }

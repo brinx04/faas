@@ -1,34 +1,54 @@
 const BASE_URL = "http://localhost:8080";
 
-export async function submitJob(code) {
-  const res = await fetch(`${BASE_URL}/run`, {
+/* =========================
+   SUBMIT JOBS
+   ========================= */
+
+export async function submitBatch(code, count = 1, timeout = 3) {
+  const res = await fetch(`${BASE_URL}/run/batch`, {
     method: "POST",
     headers: {
-      "Content-Type": "text/plain",
+      "Content-Type": "application/json",
     },
-    body: code,
+    body: JSON.stringify({
+      code,
+      count,
+      timeout,
+    }),
   });
 
   if (!res.ok) {
-    throw new Error("Failed to submit job");
+    const text = await res.text();
+    throw new Error(`Batch submit failed: ${text}`);
   }
 
-  const text = await res.text();
-  return text.split(":").pop().trim(); // extract jobId
-}
-
-export async function getJobStatus(jobId) {
-  const res = await fetch(`${BASE_URL}/status/${jobId}`);
-  if (!res.ok) {
-    throw new Error("Failed to fetch job status");
-  }
   return res.json();
 }
 
+/* =========================
+   FETCH JOBS
+   ========================= */
+
+export async function getJobs() {
+  const res = await fetch(`${BASE_URL}/jobs`);
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch jobs");
+  }
+
+  return res.json();
+}
+
+/* =========================
+   FETCH METRICS
+   ========================= */
+
 export async function getMetrics() {
   const res = await fetch(`${BASE_URL}/metrics`);
+
   if (!res.ok) {
     throw new Error("Failed to fetch metrics");
   }
+
   return res.json();
 }

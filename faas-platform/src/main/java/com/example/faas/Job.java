@@ -2,20 +2,30 @@ package com.example.faas;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
 @NoArgsConstructor
 public class Job {
-    private String jobId;
-    private String code;
-    private JobStatus status;
-    private String result;
 
-    public Job(String code) {
-        this.jobId = UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
+    private String code;
+    private JobStatus status = JobStatus.PENDING;
+
+    private Integer workerId;
+    private Instant startedAt;
+    private Instant finishedAt;
+
+    private long executionTimeMs;
+    private long timeoutSeconds;
+
+    private String output;
+    private String error;
+
+    public Job(String code, long timeoutSeconds) {
         this.code = code;
-        this.status = JobStatus.PENDING;
-        this.result = "";
+        this.timeoutSeconds = timeoutSeconds;
     }
 }

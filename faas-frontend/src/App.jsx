@@ -1,68 +1,59 @@
 import { useEffect, useState } from "react";
-import CodeEditor from "./components/CodeEditor";
-import JobStatus from "./components/JobStatus";
+import { submitBatch, getJobs, getMetrics } from "./api/faasApi";
 import MetricsPanel from "./components/MetricsPanel";
-import { submitJob, getJobStatus, getMetrics } from "./api/faasApi";
+import JobStatus from "./components/JobStatus";
+import "./app.css";
 
 export default function App() {
   const [code, setCode] = useState(`public class Main {
-    public static void main(String[] args) {
-        System.out.println("Frontend + Backend WORKS");
-    }
+  public static void main(String[] args) {
+    System.out.println("Hello from FaaS");
+  }
 }`);
-  const [job, setJob] = useState(null);
-  const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [count, setCount] = useState(1);
+  const [jobs, setJobs] = useState([]);
+  const [metrics, setMetrics] = useState({});
 
-  // Poll metrics every 3s
   useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const m = await getMetrics();
-        setMetrics(m);
-      } catch {}
-    }, 3000);
-    return () => clearInterval(interval);
+    const poll = setInterval(async () => {
+      setJobs(await getJobs());
+      setMetrics(await getMetrics());
+    }, 1500);
+
+    return () => clearInterval(poll);
   }, []);
 
-  // Poll job status
-  useEffect(() => {
-    if (!job || job.status === "COMPLETED") return;
-
-    const interval = setInterval(async () => {
-      const updated = await getJobStatus(job.jobId);
-      setJob(updated);
-    }, 2000);
-
-    return () => clearInterval(interval);
-  }, [job]);
-
-  const run = async () => {
-    try {
-      setLoading(true);
-      const jobId = await submitJob(code);
-      setJob({ jobId, status: "SUBMITTED", result: "" });
-    } catch (e) {
-      alert(e.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
-    <div className="container">
-      <h1>🚀 FaaS Platform</h1>
+    <div className="app">
+      <header className="header">
+        🚀 <span>FaaS Platform</span>
+      </header>
 
       <MetricsPanel metrics={metrics} />
 
-      <CodeEditor
-        code={code}
-        setCode={setCode}
-        onRun={run}
-        loading={loading}
-      />
+      <div className="editor-panel">
+        <h2>Code Editor</h2>
+        <textarea
+          rows={12}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
 
-      <JobStatus job={job} />
+        <div className="run-controls">
+          <input
+            type="number"
+            min="1"
+            max="50"
+            value={count}
+            onChange={(e) => setCount(+e.target.value)}
+          />
+          <button onClick={() => submitBatch(code, count, 3)}>
+            Run Batch
+          </button>
+        </div>
+      </div>
+
+      <JobStatus jobs={jobs} />
     </div>
   );
 }

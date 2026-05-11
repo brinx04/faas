@@ -1,0 +1,22 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.metric-card {
+  background: linear-gradient(145deg, #111827, #020617);
+  border: 1px solid #1e293b;
+  padding: 14px;
+  border-radius: 12px;
+}
+
+.metric-card span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.metric-card strong {
+  font-size: 22px;
+}

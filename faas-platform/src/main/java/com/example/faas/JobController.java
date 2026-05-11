@@ -2,44 +2,39 @@ package com.example.faas;
 
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
+@CrossOrigin
 public class JobController {
 
-    private static final int WORKER_COUNT = 4;
+    private final JobService service;
 
-    private final JobService jobService;
-
-    public JobController(JobService jobService) {
-        this.jobService = jobService;
+    public JobController(JobService service) {
+        this.service = service;
     }
 
-    // Submit job
     @PostMapping("/run")
-    public String runCode(@RequestBody String code) {
-        return "Job Submitted! ID: " + jobService.submitJob(code);
+    public Job run(@RequestBody Map<String, Object> body) {
+        return service.submitJob(
+                (String) body.get("code"),
+                ((Number) body.getOrDefault("timeout", 3)).longValue()
+        );
     }
 
-    // Job status
-    @GetMapping("/status/{jobId}")
-    public Job getStatus(@PathVariable String jobId) {
-        return jobService.getJob(jobId);
+    @PostMapping("/run/batch")
+    public List<Job> batch(@RequestBody Map<String, Object> body) {
+        return service.submitBatch(
+                (String) body.get("code"),
+                ((Number) body.get("count")).intValue(),
+                ((Number) body.getOrDefault("timeout", 3)).longValue()
+        );
     }
 
-    // Metrics endpoint
-    @GetMapping("/metrics")
-    public Map<String, Object> metrics() {
-
-        Map<String, Object> metrics = new HashMap<>();
-
-        metrics.put("workerCount", WORKER_COUNT);
-        metrics.put("queueSize", jobService.getQueueSize());
-        metrics.put("totalJobs", jobService.getTotalJobs());
-        metrics.put("runningJobs", jobService.getRunningJobs());
-        metrics.put("completedJobs", jobService.getCompletedJobs());
-
-        return metrics;
+    // ✅ FIXED: correct method name
+    @GetMapping("/jobs")
+    public List<Job> jobs() {
+        return service.getAllJobs();
     }
 }

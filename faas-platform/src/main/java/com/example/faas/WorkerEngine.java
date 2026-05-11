@@ -1,149 +1,82 @@
 package com.example.faas;
 
-import org.springframework.stereotype.Component;
 import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Component;
 
 import java.io.*;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.time.Instant;
+import java.util.concurrent.*;
 
 @Component
 public class WorkerEngine {
 
-    private static final int WORKER_COUNT = 4;
-    private static final long TIMEOUT_SECONDS = 5;
+    private static final int WORKERS = 4;
+    private final ExecutorService pool = Executors.newFixedThreadPool(WORKERS);
 
     private final JobService jobService;
-    private final ExecutorService workerPool =
-            Executors.newFixedThreadPool(WORKER_COUNT);
 
     public WorkerEngine(JobService jobService) {
         this.jobService = jobService;
     }
 
     @PostConstruct
-    public void startWorkers() {
-        System.out.println("Starting " + WORKER_COUNT + " workers...");
-
-        for (int i = 1; i <= WORKER_COUNT; i++) {
-            int workerId = i;
-            workerPool.submit(() -> workerLoop(workerId));
+    public void start() {
+        for (int i = 0; i < WORKERS; i++) {
+            int workerId = i + 1;
+            pool.submit(() -> loop(workerId));
         }
     }
 
-    private void workerLoop(int workerId) {
-        System.out.println("Worker-" + workerId + " started");
-
+    private void loop(int workerId) {
         while (true) {
-            Job job = null;
             try {
-                job = jobService.takeJob();
-                job.setStatus(JobStatus.RUNNING);
-                jobService.updateJob(job);
-
-                System.out.println("Worker-" + workerId +
-                        " executing job " + job.getJobId());
-
-                String output = executeInDocker(job.getCode());
-
-                job.setStatus(JobStatus.COMPLETED);
-                job.setResult(output);
-
-            } catch (CompilationException e) {
-                if (job != null) {
-                    job.setStatus(JobStatus.FAILED_COMPILATION);
-                    job.setResult(e.getMessage());
-                }
-
-            } catch (ExecutionTimeoutException e) {
-                if (job != null) {
-                    job.setStatus(JobStatus.TIMEOUT);
-                    job.setResult(e.getMessage());
-                }
-
+                Job job = jobService.takeJob();
+                execute(job, workerId);
             } catch (Exception e) {
-                if (job != null) {
-                    job.setStatus(JobStatus.FAILED_RUNTIME);
-                    job.setResult(e.getMessage());
-                }
+                e.printStackTrace();
+            }
+        }
+    }
 
+    private void execute(Job job, int workerId) {
+        job.setWorkerId(workerId);
+        job.setStatus(JobStatus.RUNNING);
+        job.setStartedAt(Instant.now());
+        jobService.update(job);
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream originalOut = System.out;
+        PrintStream originalErr = System.err;
+
+        try (PrintStream ps = new PrintStream(out)) {
+            System.setOut(ps);
+            System.setErr(ps);
+
+            ExecutorService exec = Executors.newSingleThreadExecutor();
+            Future<?> future = exec.submit(() -> JavaExecutor.run(job.getCode()));
+
+            try {
+                future.get(job.getTimeoutSeconds(), TimeUnit.SECONDS);
+                job.setStatus(JobStatus.COMPLETED);
+            } catch (TimeoutException e) {
+                future.cancel(true);
+                job.setStatus(JobStatus.TIMEOUT);
             } finally {
-                if (job != null) {
-                    jobService.updateJob(job);
-                }
+                exec.shutdownNow();
             }
+
+        } catch (Exception e) {
+            job.setStatus(JobStatus.FAILED);
+            job.setError(e.toString());
+        } finally {
+            System.setOut(originalOut);
+            System.setErr(originalErr);
+            job.setFinishedAt(Instant.now());
+            job.setExecutionTimeMs(
+                    job.getFinishedAt().toEpochMilli() - job.getStartedAt().toEpochMilli()
+            );
+            job.setOutput(out.toString());
+            jobService.update(job);
         }
-    }
-
-
-    private String executeInDocker(String code) throws Exception {
-
-        Path tempDir = Files.createTempDirectory("faas-job-");
-        File javaFile = new File(tempDir.toFile(), "Main.java");
-
-        try (FileWriter writer = new FileWriter(javaFile)) {
-            writer.write(code);
-        }
-
-        ProcessBuilder pb = new ProcessBuilder(
-                "docker", "run", "--rm",
-
-                //Security hardening
-                "--network", "none",
-                "--read-only",
-                "--tmpfs", "/tmp",// to allow tmp usage
-                "--security-opt", "no-new-privileges",// prevent sudo attacks
-
-                //Resource limits
-                "--cpus=0.5",
-                "--memory=256m",
-
-                //Code mount
-                "-v", tempDir.toAbsolutePath() + ":/app",
-                "-w", "/app",
-
-                "eclipse-temurin:17-alpine",
-                "sh", "-c",
-                "javac Main.java && java Main"
-        );
-
-        Process process = pb.start();
-
-        boolean finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-        if (!finished) {
-            process.destroyForcibly();
-            throw new ExecutionTimeoutException(
-                    "Execution exceeded " + TIMEOUT_SECONDS + " seconds");
-        }
-
-        String stdout = readStream(process.getInputStream());
-        String stderr = readStream(process.getErrorStream());
-
-        if (!stderr.isEmpty()) {
-            if (stderr.contains("error:")) {
-                throw new CompilationException(stderr);
-            }
-            throw new RuntimeException(stderr);
-        }
-
-        return stdout.isEmpty()
-                ? "Execution finished with no output."
-                : stdout;
-    }
-
-    private String readStream(InputStream stream) throws IOException {
-        BufferedReader reader =
-                new BufferedReader(new InputStreamReader(stream));
-        StringBuilder sb = new StringBuilder();
-        String line;
-
-        while ((line = reader.readLine()) != null) {
-            sb.append(line).append("\n");
-        }
-        return sb.toString();
     }
 }
