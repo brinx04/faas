@@ -39,6 +39,8 @@ services:
     environment:
       SPRING_DATA_REDIS_HOST: redis
       FAAS_WORKER_SLOTS: ${FAAS_WORKER_SLOTS:-4}
+      # Workers remove leftover sandboxes of their own group, so two copies must not share one.
+      FAAS_SANDBOX_GROUP: ${COMPOSE_PROJECT_NAME}
     volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
     depends_on:
       redis: { condition: service_healthy }
