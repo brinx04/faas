@@ -1,7 +1,6 @@
 package com.example.faas;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -22,8 +21,6 @@ import com.example.faas.JobStore.Submission;
 @RequestMapping("/api/v1/jobs")
 public class JobController {
 
-    private static final int DEFAULT_TIMEOUT_SECONDS = 3;
-
     private final JobStore store;
     private final JobLimits limits;
 
@@ -36,28 +33,13 @@ public class JobController {
     @PostMapping
     public ResponseEntity<Map<String, String>> submit(@RequestBody Map<String, Object> body,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
-        if (!(body.get("code") instanceof String code) || code.isBlank()) {
-            throw new InvalidJobException("code must be text and not empty");
-        }
-        if (code.getBytes(StandardCharsets.UTF_8).length > limits.maxCodeBytes()) {
-            throw new InvalidJobException("code must be at most " + limits.maxCodeBytes() + " bytes");
-        }
-        if (idempotencyKey != null && !idempotencyKey.matches("[\\x21-\\x7e]{1,200}")) {
-            throw new InvalidJobException("Idempotency-Key must be 1 to 200 visible ASCII characters");
-        }
-        Submission submission = store.submit(code, timeout(body), idempotencyKey);
+        String code = limits.checkCode(body.get("code"));
+        Submission submission = store.submit(code,
+                limits.checkTimeout(body.getOrDefault("timeoutSeconds", JobLimits.DEFAULT_TIMEOUT_SECONDS)),
+                JobLimits.checkKey(idempotencyKey));
         return ResponseEntity.status(submission.created() ? HttpStatus.ACCEPTED : HttpStatus.OK)
                 .location(URI.create("/api/v1/jobs/" + submission.jobId()))
                 .body(Map.of("id", submission.jobId()));
-    }
-
-    private long timeout(Map<String, Object> body) {
-        Object value = body.getOrDefault("timeoutSeconds", DEFAULT_TIMEOUT_SECONDS);
-        if ((value instanceof Integer || value instanceof Long)
-                && ((Number) value).longValue() >= 1 && ((Number) value).longValue() <= limits.maxTimeoutSeconds()) {
-            return ((Number) value).longValue();
-        }
-        throw new InvalidJobException("timeoutSeconds must be a whole number from 1 to " + limits.maxTimeoutSeconds());
     }
 
     @GetMapping
