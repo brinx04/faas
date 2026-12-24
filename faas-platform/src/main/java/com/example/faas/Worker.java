@@ -1,6 +1,8 @@
 package com.example.faas;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -24,6 +26,8 @@ import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.stereotype.Component;
 
 import com.example.faas.JobStore.Claim;
+import com.example.faas.Sandbox.Task;
+import com.example.faas.SandboxResult.Timings;
 
 /** Takes jobs from Redis, runs them in sandboxes and records what happened. */
 @Component
@@ -33,22 +37,31 @@ public class Worker implements MessageListener, SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(Worker.class);
     /** Used if a wake-up message was missed. */
     private static final Duration LOOK_ANYWAY = Duration.ofMillis(500);
+    private static final Timings NOT_RUN = new Timings(null, null, null, null);
 
     /** New for each process, so that a restarted worker is never mistaken for the one that died. */
     private final String id = "worker-" + UUID.randomUUID().toString().substring(0, 8);
     private final JobStore store;
+    private final FunctionStore functions;
     private final Sandbox sandbox;
     private final WorkerProperties config;
 
     private final Map<Claim, FutureTask<SandboxResult>> running = new ConcurrentHashMap<>();
+    private final Map<String, byte[]> builtClasses = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
+            return size() > 64;
+        }
+    });
     private final Semaphore wake = new Semaphore(0);
     private final ExecutorService slots = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(2);
     private volatile boolean started;
     private volatile boolean stopping;
 
-    public Worker(JobStore store, Sandbox sandbox, WorkerProperties config) {
+    public Worker(JobStore store, FunctionStore functions, Sandbox sandbox, WorkerProperties config) {
         this.store = store;
+        this.functions = functions;
         this.sandbox = sandbox;
         this.config = config;
     }
@@ -135,7 +148,7 @@ public class Worker implements MessageListener, SmartLifecycle {
     }
 
     private void run(Claim claim) throws InterruptedException {
-        FutureTask<SandboxResult> task = new FutureTask<>(() -> sandbox.run(claim.code(), claim.limit(), id));
+        FutureTask<SandboxResult> task = new FutureTask<>(() -> execute(claim));
         running.put(claim, task);
         try {
             if (stopping) {
@@ -157,6 +170,36 @@ public class Worker implements MessageListener, SmartLifecycle {
         } finally {
             running.remove(claim);
         }
+    }
+
+    private SandboxResult execute(Claim claim) {
+        return switch (claim.kind()) {
+            case RUN -> sandbox.run(Task.run(claim.content()), claim.limit(), id);
+            case BUILD -> sandbox.run(Task.build(claim.content()), claim.limit(), id);
+            case CALL -> {
+                byte[] classes = classesOf(claim);
+                if (classes == null) {
+                    yield new SandboxResult(JobStatus.CANCELLED, "", "The function was deleted", null, NOT_RUN);
+                }
+                SandboxResult result = sandbox.run(Task.call(classes, claim.content()), claim.limit(), id);
+                yield result.status() != JobStatus.COMPLETED || Json.isValid(result.output()) ? result
+                        : new SandboxResult(JobStatus.RUNTIME_ERROR, result.output(),
+                                "The function must return JSON", result.exitCode(), result.timings());
+            }
+        };
+    }
+
+    /** A version never changes, so its classes can be kept. Null if the function has been deleted. */
+    private byte[] classesOf(Claim claim) {
+        String key = claim.function() + ":" + claim.version();
+        byte[] classes = builtClasses.get(key);
+        if (classes == null) {
+            classes = functions.classes(claim.function(), claim.version());
+            if (classes != null) {
+                builtClasses.put(key, classes);
+            }
+        }
+        return classes;
     }
 
     /** Keeps trying while Redis is away: the result is worth more than this slot. */

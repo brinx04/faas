@@ -55,7 +55,7 @@ class JobStoreTests {
         assertThat(job(id).status()).isEqualTo(JobStatus.QUEUED);
         Claim claim = take("a", LEASE);
         assertThat(claim.jobId()).isEqualTo(id);
-        assertThat(claim.code()).isEqualTo("code");
+        assertThat(claim.content()).isEqualTo("code");
         assertThat(job(id).status()).isEqualTo(JobStatus.RUNNING);
         assertThat(store.finish(claim, result("out"))).isTrue();
         Job done = job(id);

@@ -4,9 +4,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -30,8 +32,8 @@ import jakarta.annotation.PreDestroy;
 /**
  * Runs one job in a new container that is thrown away afterwards.
  *
- * <p>The only thing taken from a request is the source code, which is sent on stdin. It never
- * reaches a command line, a file on the host or the container's settings.
+ * <p>The only things taken from a request are the source code and a call's input, which are sent on
+ * stdin. They never reach a command line, a file on the host or the container's settings.
  */
 @Component
 public class Sandbox {
@@ -42,7 +44,7 @@ public class Sandbox {
 
     /** What the runner in the image sends before any user code runs. See Runner.java. */
     private static final int STARTED = 'S';
-    private static final int COMPILED = 'C';
+    private static final int READY = 'C';
     private static final int REJECTED = 'R';
     private static final int HEAP_FULL = 121;
 
@@ -58,13 +60,38 @@ public class Sandbox {
     }
 
     /**
+     * What a sandbox should do.
+     *
+     * @param mode one of the modes in Runner.java
+     * @param stdin everything the runner reads
+     * @param binary whether stdout is bytes, which the result then holds in Base64
+     */
+    public record Task(String mode, byte[] stdin, boolean binary) {
+
+        public static Task run(String source) {
+            return new Task("run", source.getBytes(StandardCharsets.UTF_8), false);
+        }
+
+        /** Compiles a function without running any of it. */
+        public static Task build(String source) {
+            return new Task("build", source.getBytes(StandardCharsets.UTF_8), true);
+        }
+
+        public static Task call(byte[] classes, String input) {
+            byte[] in = input.getBytes(StandardCharsets.UTF_8);
+            return new Task("call", ByteBuffer.allocate(4 + classes.length + in.length)
+                    .putInt(classes.length).put(classes).put(in).array(), false);
+        }
+    }
+
+    /**
      * @param limit time for the program itself, not counting the container's start or compiling
      * @param workerId recorded on the container, so that others can remove it if this worker dies
      */
-    public SandboxResult run(String source, Duration limit, String workerId) {
+    public SandboxResult run(Task task, Duration limit, String workerId) {
         String name = PREFIX + workerId + "." + UUID.randomUUID();
         ours.add(name);
-        Attempt attempt = new Attempt(name, source, limit, workerId);
+        Attempt attempt = new Attempt(name, task, limit);
         try {
             return attempt.run();
         } catch (IOException e) {
@@ -106,9 +133,8 @@ public class Sandbox {
 
     private final class Attempt {
         private final String name;
-        private final String source;
+        private final Task task;
         private final Duration limit;
-        private final String workerId;
         private volatile Process creating;
         private final long[] stageEnds = new long[5];
         private int stages;
@@ -116,11 +142,10 @@ public class Sandbox {
         private Capture stderr;
         private Integer exitCode;
 
-        Attempt(String name, String source, Duration limit, String workerId) {
+        Attempt(String name, Task task, Duration limit) {
             this.name = name;
-            this.source = source;
+            this.task = task;
             this.limit = limit;
-            this.workerId = workerId;
         }
 
         SandboxResult run() throws IOException, InterruptedException {
@@ -132,8 +157,8 @@ public class Sandbox {
 
             Process process = new ProcessBuilder("docker", "start", "--attach", "--interactive", name).start();
             try {
-                stdout = new Capture(process.getInputStream(), 2);
-                stderr = new Capture(process.getErrorStream(), 0);
+                stdout = new Capture(process.getInputStream(), 2, task.binary() ? limits.maxClassBytes() : limits.maxOutputBytes());
+                stderr = new Capture(process.getErrorStream(), 0, limits.maxOutputBytes());
                 return follow(process);
             } finally {
                 process.destroyForcibly();
@@ -157,7 +182,7 @@ public class Sandbox {
                 stderr.finish();
                 return result(JobStatus.COMPILE_ERROR, withStderr("Compilation failed"));
             }
-            if (compiled != COMPILED) {
+            if (compiled != READY) {
                 if (killedForMemory()) {
                     return result(JobStatus.OUT_OF_MEMORY, "Memory limit of " + limits.memory() + " exceeded while compiling");
                 }
@@ -175,7 +200,8 @@ public class Sandbox {
             stageDone();
             if (overflow.isDone()) {
                 // stderr is left out: closing a stream early makes the docker command complain there.
-                return result(JobStatus.OUTPUT_LIMIT, "Output limit of " + limits.maxOutputBytes() + " bytes exceeded");
+                return result(JobStatus.OUTPUT_LIMIT, (task.binary() ? "Class size limit of " + limits.maxClassBytes() : "Output limit of " + limits.maxOutputBytes())
+                        + " bytes exceeded");
             }
             if (!ended) {
                 return result(JobStatus.TIMEOUT, withStderr("Time limit of " + limit.toSeconds() + " s exceeded"));
@@ -239,13 +265,13 @@ public class Sandbox {
             if (!limits.runtime().isBlank()) {
                 command.addAll(List.of("--runtime", limits.runtime()));
             }
-            command.addAll(List.of(limits.image(), String.valueOf(backstop.toSeconds())));
+            command.addAll(List.of(limits.image(), String.valueOf(backstop.toSeconds()), task.mode()));
             return command;
         }
 
         private void send(OutputStream stdin) {
             try (stdin) {
-                stdin.write(source.getBytes(StandardCharsets.UTF_8));
+                stdin.write(task.stdin());
             } catch (IOException e) {
                 // The container ended before reading everything; the missing signal shows that.
             }
@@ -276,7 +302,7 @@ public class Sandbox {
         }
 
         private SandboxResult result(JobStatus status, String error) {
-            return new SandboxResult(status, stdout.text(), error, exitCode,
+            return new SandboxResult(status, task.binary() ? stdout.base64() : stdout.text(), error, exitCode,
                     new Timings(stageMillis(1), stageMillis(2), stageMillis(3), stageMillis(4)));
         }
     }
@@ -328,10 +354,12 @@ public class Sandbox {
         /** The first bytes, which belong to the runner and not to the program; ENDED if the stream ends first. */
         final List<CompletableFuture<Integer>> signals = new ArrayList<>();
         final CompletableFuture<Void> overflowed = new CompletableFuture<>();
+        private final int limit;
         private final ByteArrayOutputStream kept = new ByteArrayOutputStream();
         private final Thread reader;
 
-        Capture(InputStream in, int signalCount) {
+        Capture(InputStream in, int signalCount, int limit) {
+            this.limit = limit;
             for (int i = 0; i < signalCount; i++) {
                 signals.add(new CompletableFuture<>());
             }
@@ -358,13 +386,17 @@ public class Sandbox {
         }
 
         private synchronized boolean keep(byte[] buffer, int n) {
-            int room = limits.maxOutputBytes() - kept.size();
+            int room = limit - kept.size();
             kept.write(buffer, 0, Math.min(n, room));
             return n <= room;
         }
 
         void finish() throws InterruptedException {
             reader.join(Duration.ofSeconds(5));
+        }
+
+        synchronized String base64() {
+            return Base64.getEncoder().encodeToString(kept.toByteArray());
         }
 
         synchronized String text() {
