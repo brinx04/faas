@@ -7,7 +7,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -38,7 +37,8 @@ import jakarta.annotation.PreDestroy;
 public class Sandbox {
 
     private static final String GROUP_LABEL = "faas.sandbox";
-    private static final String WORKER_LABEL = "faas.worker";
+    /** Names are faas.(worker).(random), so that a listing of names shows whose each one is. */
+    private static final String PREFIX = "faas.";
 
     /** What the runner in the image sends before any user code runs. See Runner.java. */
     private static final int STARTED = 'S';
@@ -62,7 +62,7 @@ public class Sandbox {
      * @param workerId recorded on the container, so that others can remove it if this worker dies
      */
     public SandboxResult run(String source, Duration limit, String workerId) {
-        String name = "faas-job-" + UUID.randomUUID();
+        String name = PREFIX + workerId + "." + UUID.randomUUID();
         ours.add(name);
         Attempt attempt = new Attempt(name, source, limit, workerId);
         try {
@@ -88,17 +88,15 @@ public class Sandbox {
         try {
             Process process = new ProcessBuilder("docker", "ps", "--all", "--no-trunc",
                     "--filter", "label=" + GROUP_LABEL + "=" + limits.group(),
-                    "--format", "{{.Names}} {{.Labels}}")
+                    "--format", "{{.Names}}")
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             listing = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new SandboxException("Could not list containers", e);
         }
-        for (String line : listing.lines().toList()) {
-            String name = line.substring(0, line.indexOf(' '));
-            String owner = Arrays.stream(line.substring(name.length() + 1).split(","))
-                    .filter(label -> label.startsWith(WORKER_LABEL + "="))
-                    .map(label -> label.substring(WORKER_LABEL.length() + 1)).findFirst().orElse("");
+        for (String name : listing.lines().toList()) {
+            String[] parts = name.split("\\.");
+            String owner = parts.length == 3 ? parts[1] : "";
             boolean inUse = owner.equals(workerId) ? ours.contains(name) : liveWorkers.contains(owner);
             if (!inUse && remove(name)) {
                 log.info("Removed leftover sandbox {} of {}", name, owner);
@@ -225,7 +223,7 @@ public class Sandbox {
             Duration backstop = limits.startLimit().plus(limits.compileLimit()).plus(limit).plusSeconds(10);
             List<String> command = new ArrayList<>(List.of("docker", "create", "--interactive", "--pull", "never",
                     "--name", name,
-                    "--label", GROUP_LABEL + "=" + limits.group(), "--label", WORKER_LABEL + "=" + workerId,
+                    "--label", GROUP_LABEL + "=" + limits.group(),
                     "--network", "none",
                     "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
                     "--user", "65534:65534",
