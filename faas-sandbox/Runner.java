@@ -29,6 +29,7 @@ public final class Runner {
     private static final int STARTED = 'S';
     private static final int COMPILED = 'C';
     private static final int REJECTED = 'R';
+    private static final int HEAP_FULL = 121;
 
     /** A compiler message repeats the faulty line, which can be as long as the whole source. */
     private static final int MAX_LINE = 300;
@@ -75,7 +76,9 @@ public final class Runner {
             main.invoke(null, (Object) new String[0]);
         } catch (InvocationTargetException e) {
             e.getCause().printStackTrace();
-            System.exit(1);
+            boolean heapFull = e.getCause() instanceof OutOfMemoryError
+                    && !String.valueOf(e.getCause().getMessage()).contains("native thread");
+            System.exit(heapFull ? HEAP_FULL : 1);
         }
         // Returning lets the JVM wait for any threads the program started, as `java Main` would.
     }
