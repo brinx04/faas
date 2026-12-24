@@ -1,0 +1,409 @@
+{
+ "env": {
+  "date": "2026-12-24T18:33:39.730Z",
+  "commit": "125c1a9",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 15
+ },
+ "times": 10,
+ "rows": [
+  {
+   "attack": "nothing, for comparison",
+   "times": 0,
+   "outcomes": {},
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 705,
+   "ordinaryMax": 820,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "exit with success",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 822,
+   "ordinaryMax": 1780,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "exit with an error",
+   "times": 10,
+   "outcomes": {
+    "RUNTIME_ERROR": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1130,
+   "ordinaryMax": 2893,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "infinite loop",
+   "times": 10,
+   "outcomes": {
+    "TIMEOUT": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1175,
+   "ordinaryMax": 5002,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "ignores being stopped",
+   "times": 10,
+   "outcomes": {
+    "TIMEOUT": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1199,
+   "ordinaryMax": 4729,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fork bomb",
+   "times": 10,
+   "outcomes": {
+    "RUNTIME_ERROR": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1163,
+   "ordinaryMax": 4738,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "thread bomb",
+   "times": 10,
+   "outcomes": {
+    "RUNTIME_ERROR": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1118,
+   "ordinaryMax": 2923,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fill the heap",
+   "times": 10,
+   "outcomes": {
+    "OUT_OF_MEMORY": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1077,
+   "ordinaryMax": 3214,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fill direct memory",
+   "times": 10,
+   "outcomes": {
+    "OUT_OF_MEMORY": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1114,
+   "ordinaryMax": 3634,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fill class metadata",
+   "times": 10,
+   "outcomes": {
+    "TIMEOUT": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 885,
+   "ordinaryMax": 2844,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "huge output",
+   "times": 10,
+   "outcomes": {
+    "OUTPUT_LIMIT": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 702,
+   "ordinaryMax": 1672,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "slow endless output",
+   "times": 10,
+   "outcomes": {
+    "TIMEOUT": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 809,
+   "ordinaryMax": 3521,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fill the disk",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 830,
+   "ordinaryMax": 1952,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "create endless files",
+   "times": 10,
+   "outcomes": {
+    "OUT_OF_MEMORY": 6,
+    "TIMEOUT": 4
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 813,
+   "ordinaryMax": 5017,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "write outside /tmp",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 747,
+   "ordinaryMax": 1881,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "look for secrets",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 823,
+   "ordinaryMax": 1809,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "look at other processes",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 750,
+   "ordinaryMax": 1694,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "check own privileges",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 690,
+   "ordinaryMax": 1700,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "reach the network",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 746,
+   "ordinaryMax": 1786,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fake the runner's signals",
+   "times": 10,
+   "outcomes": {
+    "COMPLETED": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 748,
+   "ordinaryMax": 1755,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "compiler: memory",
+   "times": 10,
+   "outcomes": {
+    "COMPILE_ERROR": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 792,
+   "ordinaryMax": 2141,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "compiler: time",
+   "times": 10,
+   "outcomes": {
+    "COMPILE_ERROR": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 840,
+   "ordinaryMax": 21014,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "flood the queue with long jobs",
+   "times": 150,
+   "outcomes": {
+    "accepted": 100,
+    "refused": 50
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 804,
+   "ordinaryMax": 4597,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "fill storage with results, code and functions",
+   "times": 300,
+   "outcomes": {
+    "peakPercentOfRedis": 11,
+    "finishedMb": 52,
+    "functionsRefused": 5
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 1610,
+   "ordinaryMax": 2150,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "use another caller's jobs and functions",
+   "times": 10,
+   "outcomes": {
+    "gotThrough": 0
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 738,
+   "ordinaryMax": 898,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  },
+  {
+   "attack": "send bad requests",
+   "times": 90,
+   "outcomes": {
+    "400": 80,
+    "401": 10
+   },
+   "asExpected": true,
+   "ordinaryCorrect": "20/20",
+   "ordinaryP50": 718,
+   "ordinaryMax": 1175,
+   "alive": true,
+   "sandboxesLeft": 0,
+   "neighboursUnharmed": true,
+   "passed": true
+  }
+ ]
+}
