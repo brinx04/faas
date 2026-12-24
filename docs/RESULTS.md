@@ -175,3 +175,42 @@ These runs were made before one later fix, which stops a worker that gave a job 
 - **The Redis version was slower at 10 clients and above**, by 11% to 24% in correct jobs per minute. The cause has not been measured.
 - **Neither version gets faster beyond 10 clients.** With 4 jobs at a time, extra jobs only wait longer: at 100 clients the wait is more than 90% of the median time.
 - **Compiling is the largest step inside a job**, at about 380 to 590 ms. Calling a deployed function skips it.
+
+## Attacks on the Redis version
+
+- **Measured:** 25 December 2026, `125c1a9`, `node bench/attacks.mjs 10`, raw data in `attacks.json`. Four slots, and the default limits.
+- **How:** each attack ran 10 times under one API key, while another key sent 20 ordinary jobs. The storage attack was one long run. The other containers on the machine were running, so times are only a rough guide.
+- **Result:** every attack ended as expected, the service stayed up, 520 of 520 ordinary jobs were correct, and no sandbox was left behind.
+
+| Attack | How it ended | Slowest ordinary job, ms |
+|---|---|---|
+| nothing, for comparison | - | 820 |
+| exit with success | 10 COMPLETED | 1780 |
+| exit with an error | 10 RUNTIME_ERROR | 2893 |
+| infinite loop | 10 TIMEOUT | 5002 |
+| ignores being stopped | 10 TIMEOUT | 4729 |
+| fork bomb | 10 RUNTIME_ERROR | 4738 |
+| thread bomb | 10 RUNTIME_ERROR | 2923 |
+| fill the heap | 10 OUT_OF_MEMORY | 3214 |
+| fill direct memory | 10 OUT_OF_MEMORY | 3634 |
+| fill class metadata | 10 TIMEOUT | 2844 |
+| huge output | 10 OUTPUT_LIMIT | 1672 |
+| slow endless output | 10 TIMEOUT | 3521 |
+| fill the disk | 10 COMPLETED | 1952 |
+| create endless files | 6 OUT_OF_MEMORY, 4 TIMEOUT | 5017 |
+| write outside /tmp | 10 COMPLETED | 1881 |
+| look for secrets | 10 COMPLETED | 1809 |
+| look at other processes | 10 COMPLETED | 1694 |
+| check own privileges | 10 COMPLETED | 1700 |
+| reach the network | 10 COMPLETED | 1786 |
+| fake the runner's signals | 10 COMPLETED | 1755 |
+| compiler: memory | 10 COMPILE_ERROR | 2141 |
+| compiler: time | 10 COMPILE_ERROR | 21014 |
+| flood the queue with long jobs | 150 sent: 100 accepted, 50 refused | 4597 |
+| fill storage with results, code and functions | 300 large jobs and 25 deploys; Redis peaked at 11% full, and 5 deploys over the limit were refused | 2150 |
+| use another caller's jobs and functions | 10 rounds, 0 got through | 898 |
+| send bad requests | 90 sent: 80 answered 400, 10 answered 401 | 1175 |
+
+**One caller could delay another.** With all four slots taken by one key's slow compiles, an ordinary job waited up to 21 seconds. It was still correct.
+
+"Compiler: memory" and "compiler: time" are reported as COMPILE_ERROR, with the reason in the message. The time one is 4 KB of source that keeps the compiler busy for more than 30 seconds; it is stopped at 20.

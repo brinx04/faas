@@ -54,19 +54,19 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 
 | Item | State | Evidence |
 |---|---|---|
-| 4.1 Normal jobs during an attack | Missing | Attacks were only followed by a normal job |
-| 4.2 Compiling inside the sandbox | Proven | It was never in the worker: [Runner.java](../faas-sandbox/Runner.java) compiles in the container, and the compile-error test covers it. A deliberately slow compile has not been tested |
-| 4.3 Disk, inodes, direct memory | Built, unproven | Probe: stopped by the 16 MB temp space, container memory and heap limit. The inode case is F3 |
-| 4.3 Slow endless output, ignoring shutdown | Built, unproven | Probe: both ended as TIMEOUT |
-| 4.3 Faking the runner's own status | Built, unproven | No markers to fake: status comes from the exit code. Probe: exiting with 120 shows "Compilation failed", for that job only |
-| 4.3 Class metadata, `/proc`, very large source | Missing | Not tested. Source size is unlimited |
-| 4.3 Negative or huge `count` and `timeout` | Proven | Tests in `JobApiTests`; `count` no longer exists |
-| 4.4 Hardening | Built, unproven | Probe from inside: user 65534, no capabilities, `NoNewPrivs` 1, seccomp filter on, root read-only, no Docker socket, nothing secret in the environment. Swap is off in the command. Needs a test |
-| 4.5 Docker socket threat model | Missing | The API no longer has Docker access; only the worker does. The threat model is still to be written |
+| 4.1 Normal jobs during an attack | Proven | Every attack ran beside 20 ordinary jobs, all correct: [RESULTS](RESULTS.md). They can be delayed |
+| 4.2 Compiling inside the sandbox | Proven | Compiling happens in the sandbox. A 4 KB source that takes over 30 s to compile is stopped at 20 s: `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.3 Disk, inodes, direct memory | Proven | `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.3 Slow endless output, ignoring shutdown | Proven | `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.3 Faking the runner's own status | Proven | `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.3 Class metadata, `/proc`, very large source | Proven | `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.3 Negative or huge `count` and `timeout` | Proven | Tests in `JobApiTests`, and `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.4 Hardening | Proven | The sandbox reads its own privileges: `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.5 Docker socket threat model | Proven | [Threat model](THREAT_MODEL.md) |
 | 4.6 Honest programs within the limits | Built, unproven | Probe: a pool of 40 threads, a parallel stream and 100 MB of heap all worked. A pool of 60 failed at thread 51, with JVM warnings mixed into the program's output |
 | 4.7 Separate outcomes | Proven | Each outcome has its own status, with the exit code: `JobIsolationTests` |
-| 4.8 Callers kept apart | Missing | Probe: `/jobs` gives everyone every job and its code. The server listens only on localhost by default |
-| 4.9 Each attack 10 times, in CI | Missing | Seven attacks ran once; six kinds are tested once per CI run |
+| 4.8 Callers kept apart | Proven | API keys: `OwnerTests`, and `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
+| 4.9 Each attack 10 times, in CI | Proven | `attacks.mjs`, 10 times each and in CI: [RESULTS](RESULTS.md) |
 
 ## Stage 5
 
