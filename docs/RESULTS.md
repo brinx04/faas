@@ -35,13 +35,36 @@ Every number here comes from a script in `bench/`; raw output is in `bench/resul
 
 "Never seen finished" means a client waited 15 seconds without seeing the result. The causes are jobs lost from the unlocked map and `/jobs` returning HTTP 500 once that map is corrupted. Latency is what a client sees, with the job list polled about every 20 ms.
 
+### Correction to the speeds above, 24 December 2026
+
+The "Jobs/min" column is wrong, and is kept only as a record. The script divided by the time of the last finished job instead of the planned 5 seconds, so a run that broke early looked faster. It also led with finished jobs, when almost all of them were wrong. This table uses the full 5 seconds.
+
+| Test | Run | Correct jobs/min | Finished jobs/min | First published | Correct, of submitted |
+|---|---|---|---|---|---|
+| 1 concurrent | 1 | 1296 | 1296 | 1294 | 100.0% |
+| 10 concurrent | 1 | 192 | 10932 | 10843 | 1.8% |
+| 50 concurrent | 1 | 36 | 7200 | 14855 | 0.5% |
+| 100 concurrent | 1 | 108 | 21840 | 21060 | 0.5% |
+| 1 concurrent | 2 | 1776 | 1776 | 1764 | 100.0% |
+| 10 concurrent | 2 | 120 | 9252 | 12917 | 1.3% |
+| 50 concurrent | 2 | 60 | 16752 | 19365 | 0.3% |
+| 100 concurrent | 2 | 36 | 4908 | 10646 | 0.6% |
+| 1 concurrent | 3 | 1308 | 1308 | 1302 | 100.0% |
+| 10 concurrent | 3 | 204 | 15540 | 15473 | 1.3% |
+| 50 concurrent | 3 | 108 | 8628 | 16227 | 1.2% |
+| 100 concurrent | 3 | 60 | 9408 | 13033 | 0.6% |
+
+- These are still upper limits: jobs that finished just after the 5 seconds are counted, because the raw data does not record when each job finished.
+- The p50 and p95 columns above leave out jobs that never finished. They cannot be recalculated, because times for single jobs were not saved.
+- "1000 at once" has no planned window, so it has no corrected rate.
+
 ### Start-up cost per job
 
 At 1 concurrent, the server's own time to compile, load and run the job had a p50 of 12, 12, 12 ms (three runs). It is this low because nothing is isolated: the code runs inside the already warm server.
 
 ### Server killed mid-work
 
-`node bench/crash.mjs 20`: 20 trials, two at a time. Each submits 10 jobs, kills the server after 1.5 s, restarts it and asks for the jobs.
+`node bench/crash-legacy.mjs 20`: 20 trials, two at a time. Each submits 10 jobs, kills the server after 1.5 s, restarts it and asks for the jobs.
 
 - **Jobs accepted:** 200, of which 80 had finished before the kill
 - **Jobs known after restart:** 0. Unfinished work and finished results were both lost.
@@ -84,4 +107,47 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 A job that calls `System.exit(0)` counts as COMPLETED, because that is a normal way for a program to end. `JobIsolationTests` checks separately that a job cannot see the server's files, user or environment.
 
-Speed and correctness at 1 to 1,000 concurrent jobs have not been measured for this version yet; that is step 6.
+Speed at 1 to 1,000 concurrent jobs has not been measured for this version. A first attempt on 24 December 2026 was thrown away: the older version's benchmark setup failed every job, and the run was stopped when the computer ran low on memory.
+
+## Redis version: faults, crashes and overload
+
+Measured on 24 December 2026 on the same machine, with Docker Compose, one worker with 4 slots and empty data at the start.
+
+### Honest jobs and leftover containers
+
+`node bench/faults.mjs`, raw data in `faults.json`.
+
+- **40 hello-world jobs together, 3 s limit:** 40 completed, 0 timed out. Before the fix, 11 of 40 timed out.
+- **Ten rounds of 12 infinite loops, 1 s limit:** all 120 timed out as they should, and 0 containers were left after each round.
+
+### Worker killed without warning
+
+`node bench/crash.mjs 20`, raw data in `crash.json`. Each trial submits 9 jobs, kills the only worker 0.3 to 3.5 s later, and starts it again at once.
+
+| | Original code | Redis version |
+|---|---|---|
+| Trials, jobs accepted | 20, 200 | 20, 180 |
+| Lost | 200 | 0 |
+| Correct output in the end | 0 | 180 |
+| Started more than once | never retried | 80, all those running at the kill |
+| Results recorded | 0 | 180, one per job |
+| Kill until an interrupted job started again | never | median 9.0 s (7.8 to 10.0) |
+| Kill until all interrupted jobs were done | never | median 13.5 s (12.5 to 14.2) |
+
+At the kills 56 jobs were waiting and 80 were running. The trials included jobs made slow to compile and jobs that sleep for 3 s, but the exact stage each job was in was not recorded.
+
+### Restarts, a frozen worker and overload
+
+`node bench/recovery.mjs`, raw data in `recovery.json`. **Each scenario ran once** in this file.
+
+| Scenario | Result |
+|---|---|
+| API restarted; API killed | 12 of 12 correct each time, none started twice |
+| Redis restarted; Redis killed | 12 of 12 correct each time, none started twice |
+| Worker restarted normally | 12 of 12 correct, none counted as a second attempt |
+| Worker killed during an infinite loop | The sandbox kept running until the restarted worker removed it, 18.7 s after the kill |
+| Worker frozen for 25 s | The other worker finished the job; the late result was refused |
+| Worker dies on every attempt | ABANDONED after 3 attempts, and listed |
+| 1,300 jobs sent at once | 1,001 accepted, 299 refused with 429; the slowest of 20 health checks took 5 ms |
+
+These runs were made before one later fix, which stops a worker that gave a job back from changing it. That case has its own test in `JobStoreTests`.

@@ -1,38 +1,33 @@
-import { useEffect, useState } from "react";
-import { getJobs } from "../api/faasApi";
+import "./jobs.css";
 
-export default function JobStatus() {
-  const [jobs, setJobs] = useState([]);
+const ACTIVE = ["QUEUED", "RUNNING"];
 
-  useEffect(() => {
-    const id = setInterval(async () => {
-      setJobs(await getJobs());
-    }, 1000);
-    return () => clearInterval(id);
-  }, []);
-
+export default function JobStatus({ jobs, onCancel }) {
   return (
     <div className="jobs">
-      <h2>Jobs</h2>
+      <h2>Latest jobs</h2>
       <table>
         <thead>
           <tr>
             <th>ID</th>
             <th>Status</th>
-            <th>Worker</th>
-            <th>Time (ms)</th>
+            <th>Attempts</th>
+            <th>Run (ms)</th>
             <th>Output</th>
           </tr>
         </thead>
         <tbody>
-          {jobs.map(j => (
-            <tr key={j.id}>
-              <td>{j.id.slice(0, 8)}</td>
-              <td className={j.status.toLowerCase()}>{j.status}</td>
-              <td>{j.workerId ?? "-"}</td>
-              <td>{j.executionTimeMs}</td>
+          {jobs.map((job) => (
+            <tr key={job.id}>
+              <td>{job.id.slice(0, 8)}</td>
+              <td className={`status ${job.status.toLowerCase()}`}>
+                {job.status}{" "}
+                {ACTIVE.includes(job.status) && <button onClick={() => onCancel(job.id)}>Cancel</button>}
+              </td>
+              <td>{job.attempts}</td>
+              <td>{job.timings?.run ?? "-"}</td>
               <td>
-                <pre>{j.output || j.error || "-"}</pre>
+                <pre>{[job.output, job.error].filter(Boolean).join("\n") || "-"}</pre>
               </td>
             </tr>
           ))}
