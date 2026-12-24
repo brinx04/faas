@@ -17,7 +17,7 @@ export const program = (body) =>
 const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", ...a], { maxBuffer: 1 << 28 });
 
 /** The fixed isolated version, before Redis. */
-export const ISOLATED_COMMIT = "a6a4144";
+export const ISOLATED_COMMIT = "47a346c";
 
 export function buildIsolated() {
   const root = git("rev-parse", "--show-toplevel").toString().trim();
