@@ -5,7 +5,7 @@ services:
   redis:
     image: redis:8.12-alpine
     # Every accepted change is on disk before Redis answers. Nothing is ever evicted.
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "${FAAS_REDIS_FSYNC:-always}", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
     volumes: ["redis-data:/data"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

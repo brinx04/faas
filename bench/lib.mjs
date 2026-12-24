@@ -73,8 +73,17 @@ export async function addKey(owner) {
   }
 }
 
+/** Timings are not worth much on a machine that is short of memory, so refuse to start. */
+export function requireFreeMemory(gb = 4) {
+  const free = os.freemem() / 2 ** 30;
+  if (free < gb) throw new Error(`only ${free.toFixed(1)} GB of memory is free, and ${gb} GB is needed`);
+  return +free.toFixed(1);
+}
+
 /** Starts this checkout with Docker Compose and empty data. */
-export async function startCurrent() {
+export async function startCurrent(settings = {}) {
+  for (const name of ["FAAS_REDIS_FSYNC"]) delete process.env[name];
+  Object.assign(process.env, settings);
   await compose("down", "--volumes");
   await compose("up", "--detach", "--build", "redis", "sandbox-image", "api", "worker");
   const server = currentClient(`http://127.0.0.1:${API_PORT}`, await addKey("bench"));
