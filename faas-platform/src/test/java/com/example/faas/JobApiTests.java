@@ -7,102 +7,97 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
+import java.time.Duration;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /** The HTTP rules, without workers, so queued jobs stay queued. */
 class JobApiTests {
 
-    private final JobService service = newService(5);
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new JobController(service)).build();
+    private static final String JOBS = "/api/v1/jobs";
+    private static final String GOOD = "{\"code\":\"x\"}";
 
-    private static JobService newService(int queueCapacity) {
-        return new JobService(new JobLimits(queueCapacity, 1_000, 60, 50));
+    private JobStore store;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        store = TestRedis.store(TestRedis.empty(), 5);
+        mvc = MockMvcBuilders
+                .standaloneSetup(new JobController(store, new JobLimits(5, 1_000, 60, Duration.ofHours(1))))
+                .setControllerAdvice(new ErrorHandler()).build();
     }
 
-    private ResultActions send(String path, String json) throws Exception {
-        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    private static MockHttpServletRequestBuilder submission(String json) {
+        return post(JOBS).contentType(MediaType.APPLICATION_JSON).content(json);
+    }
+
+    private ResultActions send(String json) throws Exception {
+        return mvc.perform(submission(json));
+    }
+
+    private String idOf(ResultActions response) throws Exception {
+        return response.andReturn().getResponse().getHeader("Location").substring(JOBS.length() + 1);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{}", "{\"code\":\"\"}", "{\"code\":5}", "{\"code\":\"x\",\"timeout\":0}", "{\"code\":\"x\",\"timeout\":-1}",
-            "{\"code\":\"x\",\"timeout\":61}", "{\"code\":\"x\",\"timeout\":1e15}", "{\"code\":\"x\",\"timeout\":\"soon\"}"})
+            "{}", "{\"code\":\"\"}", "{\"code\":5}", "{\"code\":\"x\",\"timeoutSeconds\":0}",
+            "{\"code\":\"x\",\"timeoutSeconds\":-1}", "{\"code\":\"x\",\"timeoutSeconds\":61}",
+            "{\"code\":\"x\",\"timeoutSeconds\":1e15}", "{\"code\":\"x\",\"timeoutSeconds\":\"soon\"}", "not json"})
     void badJobIsRefused(String json) throws Exception {
-        send("/run", json).andExpect(status().isBadRequest());
-        assertThat(service.getAllJobs()).isEmpty();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"{\"code\":\"x\"}", "{\"code\":\"x\",\"count\":-5}", "{\"code\":\"x\",\"count\":0}",
-            "{\"code\":\"x\",\"count\":51}", "{\"code\":\"x\",\"count\":1e15}"})
-    void badBatchIsRefused(String json) throws Exception {
-        send("/run/batch", json).andExpect(status().isBadRequest());
-        assertThat(service.getAllJobs()).isEmpty();
+        send(json).andExpect(status().isBadRequest());
+        assertThat(store.recent(10)).isEmpty();
     }
 
     @Test
     void codeOverTheSizeLimitIsRefused() throws Exception {
-        send("/run", "{\"code\":\"" + "é".repeat(501) + "\"}").andExpect(status().isBadRequest());
+        send("{\"code\":\"" + "é".repeat(501) + "\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void submittedJobCanBeLookedUp() throws Exception {
+        String id = idOf(send("{\"code\":\"x\",\"timeoutSeconds\":7}").andExpect(status().isAccepted()));
+        mvc.perform(get(JOBS + "/" + id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED")).andExpect(jsonPath("$.timeoutSeconds").value(7))
+                .andExpect(jsonPath("$.code").value("x"));
+        mvc.perform(get(JOBS)).andExpect(jsonPath("$[0].id").value(id)).andExpect(jsonPath("$[0].code").doesNotExist());
+        mvc.perform(get(JOBS + "/unknown")).andExpect(status().isNotFound());
     }
 
     @Test
     void fullQueueAnswers429AndKeepsNothing() throws Exception {
         for (int i = 0; i < 5; i++) {
-            send("/run", "{\"code\":\"x\"}").andExpect(status().isOk());
+            send(GOOD).andExpect(status().isAccepted());
         }
-        send("/run", "{\"code\":\"x\"}").andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
-        mvc.perform(get("/jobs")).andExpect(jsonPath("$.length()").value(5));
+        send(GOOD).andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        assertThat(store.recent(10)).hasSize(5);
     }
 
     @Test
-    void batchIsAcceptedWholeOrNotAtAll() throws Exception {
-        send("/run/batch", "{\"code\":\"x\",\"count\":3}").andExpect(status().isOk());
-        send("/run/batch", "{\"code\":\"x\",\"count\":3}").andExpect(status().isTooManyRequests());
-        assertThat(service.getAllJobs()).hasSize(3);
+    void repeatedIdempotencyKeyReturnsTheFirstJob() throws Exception {
+        String id = idOf(mvc.perform(submission(GOOD).header("Idempotency-Key", "k1")).andExpect(status().isAccepted()));
+        String again = idOf(mvc.perform(submission(GOOD).header("Idempotency-Key", "k1")).andExpect(status().isOk()));
+        assertThat(again).isEqualTo(id);
+        mvc.perform(submission("{\"code\":\"other\"}").header("Idempotency-Key", "k1"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(submission(GOOD).header("Idempotency-Key", " ")).andExpect(status().isBadRequest());
     }
 
     @Test
-    void noJobIsLostWhenManyThreadsUseTheListAtOnce() throws Exception {
-        JobService busy = newService(100_000);
-        Set<String> accepted = ConcurrentHashMap.newKeySet();
-        Set<Exception> errors = ConcurrentHashMap.newKeySet();
-        try (ExecutorService pool = Executors.newFixedThreadPool(16)) {
-            for (int t = 0; t < 16; t++) {
-                boolean reader = t % 4 == 0;
-                pool.submit(() -> {
-                    try {
-                        for (int i = 0; i < (reader ? 200 : 4_000); i++) {
-                            if (reader) {
-                                busy.getAllJobs();
-                            } else {
-                                accepted.add(busy.submitJob("x", 1).getId());
-                            }
-                        }
-                    } catch (Exception e) {
-                        errors.add(e);
-                    }
-                });
-            }
-            pool.shutdown();
-            assertThat(pool.awaitTermination(60, TimeUnit.SECONDS)).isTrue();
-        }
-        assertThat(errors).isEmpty();
-        assertThat(busy.getAllJobs()).doesNotContainNull();
-        assertThat(busy.getAllJobs().stream().filter(Objects::nonNull).map(Job::getId).collect(Collectors.toSet()))
-                .isEqualTo(accepted);
+    void cancelSaysWhatHappened() throws Exception {
+        String id = idOf(send(GOOD));
+        mvc.perform(post(JOBS + "/" + id + "/cancel")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(post(JOBS + "/unknown/cancel")).andExpect(status().isNotFound());
+        mvc.perform(get(JOBS).param("limit", "0")).andExpect(status().isBadRequest());
     }
 }

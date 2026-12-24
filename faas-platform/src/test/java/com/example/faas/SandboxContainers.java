@@ -19,7 +19,7 @@ final class SandboxContainers {
         // Removal finishes just after the result is stored, so allow it a moment.
         List<String> names = List.of();
         for (int i = 0; i < 40; i++) {
-            Process process = new ProcessBuilder("docker", "ps", "--all", "--quiet", "--filter", "label=faas.sandbox").start();
+            Process process = new ProcessBuilder("docker", "ps", "--all", "--quiet", "--filter", "label=faas.sandbox=faas-test").start();
             names = new String(process.getInputStream().readAllBytes()).lines().toList();
             if (names.isEmpty()) {
                 break;
