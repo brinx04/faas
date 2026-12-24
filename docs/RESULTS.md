@@ -41,7 +41,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 ### Server killed mid-work
 
-`node bench/crash.mjs 20`: 20 trials, two at a time. Each submits 10 jobs, kills the server after 1.5 s, restarts it and asks for the jobs.
+`node bench/crash-legacy.mjs 20`: 20 trials, two at a time. Each submits 10 jobs, kills the server after 1.5 s, restarts it and asks for the jobs.
 
 - **Jobs accepted:** 200, of which 80 had finished before the kill
 - **Jobs known after restart:** 0. Unfinished work and finished results were both lost.

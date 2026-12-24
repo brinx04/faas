@@ -41,7 +41,7 @@ async function drive(server, test, seconds) {
   const poller = (async () => {
     while (polling) {
       try {
-        const done = await server.finished();
+        const done = await server.finished([...waiting.keys()]);
         const now = performance.now();
         for (const [id, job] of waiting) {
           const seen = done.get(id);
@@ -97,8 +97,8 @@ async function drive(server, test, seconds) {
 
   // The original server marks a job COMPLETED just before storing its output, so look again.
   let final = new Map();
-  for (let i = 0; i < 10 && !final.size; i++) {
-    try { final = await server.finished(); } catch { listErrors++; await sleep(500); }
+  for (let i = 0; i < 10 && !final.size && jobs.some((j) => j.finished); i++) {
+    try { final = await server.finished(jobs.filter((j) => j.id).map((j) => j.id)); } catch { listErrors++; await sleep(500); }
   }
   for (const job of jobs) {
     const result = final.get(job.id) ?? job.result;
@@ -141,7 +141,7 @@ async function drive(server, test, seconds) {
 
 if (!TESTS.length) throw new Error("give at least one of --levels, --rates or --burst");
 if (VERSIONS.includes("legacy")) buildLegacy();
-const start = { legacy: () => startLegacy("faas-bench-load", 18200), current: () => startCurrent(18201) };
+const start = { legacy: () => startLegacy("faas-bench-load", 18200), current: startCurrent };
 const env = await environment(VERSIONS.map((v) => (v === "legacy" ? "5eb6580" : currentCommit())).join(", "));
 const rows = [];
 for (const test of TESTS) {
