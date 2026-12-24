@@ -11,7 +11,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param queueCapacity how many jobs may be waiting or running at once
  * @param maxVersions function versions kept in all; they stay until their function is deleted
- * @param keepFinished how long a finished job, and an idempotency key, can be looked up
+ * @param keepFinished how long a finished job, and its idempotency key, can be looked up
+ * @param finishedPercent share of Redis's memory limit that finished jobs may use; the oldest are deleted first
+ * @param refuseAtPercent new work is refused once this share is used, which leaves room for the results of running jobs
  */
 @ConfigurationProperties("faas.jobs")
 public record JobLimits(
@@ -20,7 +22,9 @@ public record JobLimits(
         @DefaultValue("100000") int maxInputBytes,
         @DefaultValue("60") int maxTimeoutSeconds,
         @DefaultValue("200") int maxVersions,
-        @DefaultValue("24h") Duration keepFinished) {
+        @DefaultValue("1h") Duration keepFinished,
+        @DefaultValue("40") int finishedPercent,
+        @DefaultValue("75") int refuseAtPercent) {
 
     static final int DEFAULT_TIMEOUT_SECONDS = 3;
 

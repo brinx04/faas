@@ -3,6 +3,7 @@ import "./metrics.css";
 export default function MetricsPanel({ metrics }) {
   const { COMPLETED = 0, CANCELLED = 0, ABANDONED = 0, ...failures } = metrics?.finished ?? {};
   const failed = Object.values(failures).reduce((sum, n) => sum + n, 0);
+  const { usedBytes, maxBytes } = metrics?.storage ?? {};
   const items = [
     ["Workers", metrics?.workers.length],
     ["Waiting", metrics?.waiting],
@@ -11,6 +12,7 @@ export default function MetricsPanel({ metrics }) {
     ["Failed", failed],
     ["Cancelled", CANCELLED],
     ["Abandoned", ABANDONED],
+    ["Storage used", maxBytes ? `${Math.round((100 * usedBytes) / maxBytes)}%` : undefined],
   ];
 
   return (

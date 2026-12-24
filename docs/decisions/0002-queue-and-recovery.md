@@ -14,6 +14,14 @@ Jobs and results lived in the server's memory. A restart lost all of them, and n
 - **The queue holds at most 1,000 waiting and running jobs.** After that, submitting returns 429.
 - **Redis writes to disk before it answers** (`appendfsync always`) and never evicts. The speed cost of this has not been measured.
 
+## Storage
+Added after a review found that Redis could fill up: results were kept for 24 hours with no limit on their total size, and a full Redis also stopped workers from saving results and renewing leases.
+
+- **Finished jobs are deleted, oldest first,** after 1 hour, or sooner if together they use more than 40% of Redis's memory limit. A job, its idempotency key and its place in every list go together.
+- **New work is refused at 75%.** The rest is room for the results of jobs already accepted.
+- **Work already accepted is never blocked by a full Redis.** The scripts that save results, renew leases and delete old jobs are allowed to run above the limit.
+- The limits are shares of Redis's own `maxmemory`. Without a `maxmemory`, only the age limit applies.
+
 ## What is promised
 **A job can start more than once, but only one result is recorded.** This is at-least-once running. If a worker dies after running a job and before saving the result, the job runs again. Sandboxes have no network, so a repeated run has no outside effects.
 
