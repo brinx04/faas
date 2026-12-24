@@ -39,7 +39,22 @@ So a job can start more than once, but only one result is recorded. After three 
 | `GET /api/v1/jobs/abandoned` | Jobs given up after three attempts |
 | `GET /api/v1/metrics`, `GET /api/v1/health` | Counts and workers, and whether the service is up |
 
+| `POST /api/v1/functions` | Deploy a function: `name` and `code`. It is compiled once |
+| `POST /api/v1/functions/{name}/invoke` | Call it with JSON and get JSON back. Optional `?version=` and `?timeoutSeconds=` |
+| `GET /api/v1/functions`, `GET /api/v1/functions/{name}/versions` | List functions, or one function's versions and build errors |
+| `DELETE /api/v1/functions/{name}` | Delete a function and all its versions |
+
 Bad input gets 400. When 1,000 jobs are waiting or running, new ones get 429 with `Retry-After`. Finished jobs are kept for 24 hours.
+
+## Deploy once, call many times
+
+```sh
+curl -X POST localhost:8080/api/v1/functions -H "Content-Type: application/json" \
+  -d '{"name":"echo","code":"public class Main { public static String handle(String input) { return input; } }"}'
+curl -X POST localhost:8080/api/v1/functions/echo/invoke -H "Content-Type: application/json" -d '{"n":1}'
+```
+
+Each call runs in its own new sandbox, but skips compiling. See [decision 3](docs/decisions/0003-functions.md).
 
 ## Limits on each job
 
