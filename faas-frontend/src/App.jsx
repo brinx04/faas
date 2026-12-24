@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { submitBatch, getJobs, getMetrics } from "./api/faasApi";
 import MetricsPanel from "./components/MetricsPanel";
 import JobStatus from "./components/JobStatus";
-import "./app.css";
+import "./App.css";
 
 export default function App() {
   const [code, setCode] = useState(`public class Main {
