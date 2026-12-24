@@ -72,7 +72,7 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 
 | Item | State | Evidence |
 |---|---|---|
-| A. Deploy once, invoke many times | Missing | Only one-off code can be run |
+| A. Deploy once, invoke many times | Proven | `FunctionStoreTests` and `FunctionTests`, in real sandboxes. The speed gain has only been seen in a 15-call check, not measured properly |
 | B. Cost of isolation, one change at a time | Missing | Only early figures: 793-850 ms alone; about 2,400 ms median in the F1 probe with four workers |
 | B. gVisor | Missing | A setting exists but is untested, and `runsc` is not installed here |
 | C. How many ready sandboxes to keep | Missing | Optional and last |
