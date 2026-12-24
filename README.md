@@ -9,13 +9,14 @@ Submit a Java program over HTTP; it is compiled and run in its own throwaway Doc
 You need Docker with Compose.
 
 ```sh
-docker compose up --build      # web page: http://localhost:8081, API: http://localhost:8080
+docker compose up --build --detach      # web page: http://localhost:8081, API: http://localhost:8080
+docker compose exec api keys add me     # prints your API key, once
 ```
 
 ```sh
-curl -X POST localhost:8080/api/v1/jobs -H "Content-Type: application/json" \
+curl -X POST -H "Authorization: Bearer $KEY" localhost:8080/api/v1/jobs -H "Content-Type: application/json" \
   -d '{"code":"public class Main { public static void main(String[] a) { System.out.println(42); } }","timeoutSeconds":3}'
-curl localhost:8080/api/v1/jobs
+curl -H "Authorization: Bearer $KEY" localhost:8080/api/v1/jobs
 ```
 
 Tests: `cd faas-platform && ./mvnw verify` (needs JDK 21 or newer). They start real containers, so Docker must be running.
@@ -29,6 +30,17 @@ Tests: `cd faas-platform && ./mvnw verify` (needs JDK 21 or newer). They start r
 
 So a job can start more than once, but only one result is recorded. After three lost attempts it is marked ABANDONED. See [decision 2](docs/decisions/0002-queue-and-recovery.md).
 
+## API keys
+
+Everything except `/api/v1/health` needs a key. Each key belongs to a name, and that name sees and changes only its own jobs and functions. `keys revoke <name>` removes all its keys.
+
+| Limit per name | Default |
+|---|---|
+| Waiting and running jobs | 100 |
+| Jobs running or next in line; the rest wait behind other callers | 4 |
+| Function versions | 20 |
+| Storage for finished jobs | 10% of Redis |
+
 ## API
 
 | Endpoint | Purpose |
@@ -37,7 +49,7 @@ So a job can start more than once, but only one result is recorded. After three 
 | `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}` | Recent jobs, or one job with its code |
 | `POST /api/v1/jobs/{id}/cancel` | Cancel a waiting or running job |
 | `GET /api/v1/jobs/abandoned` | Jobs given up after three attempts |
-| `GET /api/v1/metrics`, `GET /api/v1/health` | Counts and workers, and whether the service is up |
+| `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers and storage, and whether the service is up |
 
 | `POST /api/v1/functions` | Deploy a function: `name` and `code`. It is compiled once |
 | `POST /api/v1/functions/{name}/invoke` | Call it with JSON and get JSON back. Optional `?version=` and `?timeoutSeconds=` |
@@ -49,9 +61,9 @@ Bad input gets 400. When 1,000 jobs are waiting or running, new ones get 429 wit
 ## Deploy once, call many times
 
 ```sh
-curl -X POST localhost:8080/api/v1/functions -H "Content-Type: application/json" \
+curl -X POST -H "Authorization: Bearer $KEY" localhost:8080/api/v1/functions -H "Content-Type: application/json" \
   -d '{"name":"echo","code":"public class Main { public static String handle(String input) { return input; } }"}'
-curl -X POST localhost:8080/api/v1/functions/echo/invoke -H "Content-Type: application/json" -d '{"n":1}'
+curl -X POST -H "Authorization: Bearer $KEY" localhost:8080/api/v1/functions/echo/invoke -H "Content-Type: application/json" -d '{"n":1}'
 ```
 
 Each call runs in its own new sandbox, but skips compiling. See [decision 3](docs/decisions/0003-functions.md).
@@ -67,4 +79,4 @@ The reasoning and the known weaknesses are in [docs/decisions/0001-job-isolation
 
 ## Before you expose it
 
-The ports are open only on your own machine, and there is no login: anyone who can reach the API can run code and read every job. The worker controls Docker, which is close to root on the host. Do not put it on a network.
+The ports are open only on your own machine, and everything travels unencrypted, API keys included. The worker controls Docker, which is close to root on the host. Do not put it on a network.

@@ -21,6 +21,8 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest
 class JobIsolationTests {
 
+    private static final String ME = "me";
+
     @DynamicPropertySource
     static void redis(DynamicPropertyRegistry registry) {
         TestRedis.configure(registry);
@@ -44,7 +46,7 @@ class JobIsolationTests {
     private Job await(String id) throws InterruptedException {
         Instant deadline = Instant.now().plus(Duration.ofSeconds(120));
         while (Instant.now().isBefore(deadline)) {
-            Job job = store.find(id).orElseThrow();
+            Job job = store.find(ME, id).orElseThrow();
             if (job.status().finished()) {
                 return job;
             }
@@ -54,7 +56,7 @@ class JobIsolationTests {
     }
 
     private String submit(String code, long timeoutSeconds) {
-        return store.submit(code, timeoutSeconds, null).jobId();
+        return store.submit(ME, code, timeoutSeconds, null).jobId();
     }
 
     private Job run(String body, long timeoutSeconds) throws InterruptedException {
@@ -147,13 +149,13 @@ class JobIsolationTests {
     @Test
     void cancellingARunningJobStopsItsContainer() throws Exception {
         String id = submit(program("while (true) {}"), 60);
-        for (int i = 0; i < 200 && (store.find(id).orElseThrow().status() != JobStatus.RUNNING
+        for (int i = 0; i < 200 && (store.find(ME, id).orElseThrow().status() != JobStatus.RUNNING
                 || SandboxContainers.names().isEmpty()); i++) {
             Thread.sleep(50);
         }
-        assertThat(store.cancel(id)).contains(JobStatus.CANCELLED);
+        assertThat(store.cancel(ME, id)).contains(JobStatus.CANCELLED);
         assertThat(SandboxContainers.existing()).isEmpty();
-        assertThat(store.find(id).orElseThrow().status()).isEqualTo(JobStatus.CANCELLED);
+        assertThat(store.find(ME, id).orElseThrow().status()).isEqualTo(JobStatus.CANCELLED);
     }
 
     @Test

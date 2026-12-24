@@ -8,6 +8,8 @@ RUN mvn -q -B -DskipTests package
 # The API: no Docker client, no Docker socket, not root.
 FROM eclipse-temurin:21-jre AS api
 COPY --from=build /src/target/faas-0.0.1-SNAPSHOT.jar /app.jar
+# docker compose exec api keys add <name>
+RUN printf '#!/bin/sh\nexec java -XX:TieredStopAtLevel=1 -jar /app.jar keys "$@"\n' > /usr/local/bin/keys && chmod 755 /usr/local/bin/keys
 USER 10001:10001
 ENV FAAS_WORKER_ENABLED=false SERVER_ADDRESS=0.0.0.0
 EXPOSE 8080

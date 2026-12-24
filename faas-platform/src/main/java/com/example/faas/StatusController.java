@@ -6,6 +6,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,6 +25,7 @@ public class StatusController {
     }
 
     /**
+     * The only path that needs no API key.
      * 503 and DOWN while Redis is away. 200 and STORAGE_FULL while new work is refused: running jobs still
      * finish and results can still be read, so restarting the service would not help.
      */
@@ -38,7 +40,7 @@ public class StatusController {
     }
 
     @GetMapping("/metrics")
-    public JobStore.Metrics metrics() {
-        return store.metrics(worker.lease());
+    public JobStore.Metrics metrics(@RequestAttribute(ApiKeyCheck.OWNER) String owner) {
+        return store.metrics(owner, worker.lease());
     }
 }

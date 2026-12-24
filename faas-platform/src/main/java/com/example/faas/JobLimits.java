@@ -2,6 +2,7 @@ package com.example.faas;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -10,23 +11,35 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * What a request may ask for, and how much is kept.
  *
  * @param queueCapacity how many jobs may be waiting or running at once
- * @param maxVersions function versions kept in all; they stay until their function is deleted
+ * @param activePerKey how many of them may belong to the owner of one API key
+ * @param inQueuePerKey how many of one owner's jobs may be running or next in line; the rest wait behind other owners
+ * @param versionsPerKey function versions one owner may keep; they stay until their function is deleted
  * @param keepFinished how long a finished job, and its idempotency key, can be looked up
  * @param finishedPercent share of Redis's memory limit that finished jobs may use; the oldest are deleted first
+ * @param finishedPercentPerKey the same for the jobs of one owner
  * @param refuseAtPercent new work is refused once this share is used, which leaves room for the results of running jobs
  */
 @ConfigurationProperties("faas.jobs")
 public record JobLimits(
         @DefaultValue("1000") int queueCapacity,
+        @DefaultValue("100") int activePerKey,
+        @DefaultValue("4") int inQueuePerKey,
+        @DefaultValue("20") int versionsPerKey,
         @DefaultValue("100000") int maxCodeBytes,
         @DefaultValue("100000") int maxInputBytes,
         @DefaultValue("60") int maxTimeoutSeconds,
-        @DefaultValue("200") int maxVersions,
         @DefaultValue("1h") Duration keepFinished,
         @DefaultValue("40") int finishedPercent,
+        @DefaultValue("10") int finishedPercentPerKey,
         @DefaultValue("75") int refuseAtPercent) {
 
     static final int DEFAULT_TIMEOUT_SECONDS = 3;
+
+    /** In the order the scripts that add jobs expect them. */
+    List<String> forAdding() {
+        return List.of(String.valueOf(queueCapacity), String.valueOf(activePerKey), String.valueOf(refuseAtPercent),
+                String.valueOf(inQueuePerKey));
+    }
 
     String checkCode(Object value) {
         if (!(value instanceof String code) || code.isBlank()) {

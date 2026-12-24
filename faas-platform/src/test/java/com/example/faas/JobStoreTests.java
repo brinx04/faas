@@ -21,6 +21,8 @@ import com.example.faas.SandboxResult.Timings;
 /** The rules for who owns a job, against a real Redis. */
 class JobStoreTests {
 
+    private static final String ME = "me";
+
     private static final Duration LEASE = Duration.ofMillis(300);
     private static final Duration LONG_LEASE = Duration.ofMinutes(1);
 
@@ -34,7 +36,7 @@ class JobStoreTests {
     }
 
     private String submit() {
-        return store.submit("code", 3, null).jobId();
+        return store.submit(ME, "code", 3, null).jobId();
     }
 
     private Claim take(String worker, Duration lease) {
@@ -46,7 +48,7 @@ class JobStoreTests {
     }
 
     private Job job(String id) {
-        return store.find(id).orElseThrow();
+        return store.find(ME, id).orElseThrow();
     }
 
     @Test
@@ -128,7 +130,7 @@ class JobStoreTests {
         assertThat(store.finish(slow, result("stale"))).isFalse();
         assertThat(store.finish(current, result("again"))).isFalse();
         assertThat(job(id).output()).isEqualTo("fresh");
-        assertThat(store.metrics(LEASE).finished()).containsEntry("COMPLETED", 1L);
+        assertThat(store.metrics(ME, LEASE).yours().finished()).containsEntry("COMPLETED", 1L);
     }
 
     @Test
@@ -159,7 +161,7 @@ class JobStoreTests {
         assertThat(store.take("w4", LEASE, 3)).isEmpty();
         assertThat(job(id).status()).isEqualTo(JobStatus.ABANDONED);
         assertThat(job(id).attempts()).isEqualTo(3);
-        assertThat(store.abandoned(10)).extracting(Job::id).containsExactly(id);
+        assertThat(store.abandoned(ME, 10)).extracting(Job::id).containsExactly(id);
         assertThat(redis.opsForStream().size(JobStore.QUEUE)).isZero();
     }
 
@@ -188,37 +190,37 @@ class JobStoreTests {
     @Test
     void cancellingWorksBeforeAndDuringARun() {
         String waiting = submit();
-        assertThat(store.cancel(waiting)).contains(JobStatus.CANCELLED);
+        assertThat(store.cancel(ME, waiting)).contains(JobStatus.CANCELLED);
         assertThat(store.take("a", LEASE, 3)).isEmpty();
 
         String running = submit();
         Claim claim = take("a", LEASE);
-        assertThat(store.cancel(running)).contains(JobStatus.CANCELLED);
+        assertThat(store.cancel(ME, running)).contains(JobStatus.CANCELLED);
         assertThat(store.renew(claim)).isFalse();
         assertThat(store.finish(claim, result("too late"))).isFalse();
         assertThat(job(running).status()).isEqualTo(JobStatus.CANCELLED);
-        assertThat(store.cancel("nothing")).isEmpty();
+        assertThat(store.cancel(ME, "nothing")).isEmpty();
     }
 
     @Test
     void cancellingAFinishedJobChangesNothing() {
         String id = submit();
         store.finish(take("a", LEASE), result("out"));
-        assertThat(store.cancel(id)).contains(JobStatus.COMPLETED);
+        assertThat(store.cancel(ME, id)).contains(JobStatus.COMPLETED);
         assertThat(job(id).status()).isEqualTo(JobStatus.COMPLETED);
     }
 
     @Test
     void fullQueueRefusesUntilAJobEnds() {
         JobStore small = TestRedis.store(redis, 2);
-        small.submit("x", 3, null);
-        small.submit("x", 3, null);
-        assertThatThrownBy(() -> small.submit("x", 3, null)).isInstanceOf(QueueFullException.class);
-        assertThat(small.recent(10)).hasSize(2);
+        small.submit(ME, "x", 3, null);
+        small.submit(ME, "x", 3, null);
+        assertThatThrownBy(() -> small.submit(ME, "x", 3, null)).isInstanceOf(OverloadedException.class);
+        assertThat(small.recent(ME, 10)).hasSize(2);
         Claim claim = take("a", LEASE);
-        assertThatThrownBy(() -> small.submit("x", 3, null)).isInstanceOf(QueueFullException.class);
+        assertThatThrownBy(() -> small.submit(ME, "x", 3, null)).isInstanceOf(OverloadedException.class);
         small.finish(claim, result(""));
-        small.submit("x", 3, null);
+        small.submit(ME, "x", 3, null);
     }
 
     @Test
@@ -226,12 +228,12 @@ class JobStoreTests {
         Set<String> ids = ConcurrentHashMap.newKeySet();
         try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
             for (int i = 0; i < 30; i++) {
-                pool.submit(() -> ids.add(store.submit("code", 3, "key").jobId()));
+                pool.submit(() -> ids.add(store.submit(ME, "code", 3, "key").jobId()));
             }
         }
         assertThat(ids).hasSize(1);
-        assertThat(store.recent(100)).hasSize(1);
-        assertThatThrownBy(() -> store.submit("other code", 3, "key")).isInstanceOf(IdempotencyMismatchException.class);
+        assertThat(store.recent(ME, 100)).hasSize(1);
+        assertThatThrownBy(() -> store.submit(ME, "other code", 3, "key")).isInstanceOf(IdempotencyMismatchException.class);
     }
 
     @Test
@@ -242,7 +244,7 @@ class JobStoreTests {
         Thread.sleep(5);
         String expired = submit();
         redis.delete("faas:job:" + expired);
-        List<Job> jobs = store.recent(10);
+        List<Job> jobs = store.recent(ME, 10);
         assertThat(jobs).extracting(Job::id).containsExactly(second, first);
         assertThat(jobs).allSatisfy(j -> assertThat(j.code()).isNull());
     }

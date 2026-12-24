@@ -44,11 +44,15 @@ class FunctionTests {
     @Autowired
     WebApplicationContext context;
 
+    @Autowired
+    ApiKeys keys;
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+                .defaultRequest(get("/").header("Authorization", "Bearer " + keys.add("me"))).build();
     }
 
     private static String handler(String body) {
@@ -145,5 +149,18 @@ class FunctionTests {
         assertThat(send(FUNCTIONS + "/nothing/invoke", "1").getStatus()).isEqualTo(404);
         assertThat(send(FUNCTIONS + "/nothing/invoke", "{oops").getStatus()).isEqualTo(400);
         assertThat(send(FUNCTIONS + "/nothing/invoke?timeoutSeconds=0", "1").getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    void everythingButHealthNeedsAKey() throws Exception {
+        MockMvc anonymous = MockMvcBuilders.webAppContextSetup(context).build();
+        for (String path : List.of("/jobs", "/jobs/x", "/jobs/abandoned", "/functions", "/functions/x/versions", "/metrics")) {
+            assertThat(anonymous.perform(get("/api/v1" + path)).andReturn().getResponse().getStatus()).as(path).isEqualTo(401);
+            assertThat(anonymous.perform(get("/api/v1" + path).header("Authorization", "Bearer faas_wrong")).andReturn()
+                    .getResponse().getStatus()).as(path).isEqualTo(401);
+        }
+        assertThat(anonymous.perform(post("/api/v1/jobs").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"x\"}"))
+                .andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(anonymous.perform(get("/api/v1/health")).andReturn().getResponse().getStatus()).isEqualTo(200);
     }
 }

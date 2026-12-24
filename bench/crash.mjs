@@ -61,7 +61,7 @@ try {
     console.error(JSON.stringify(row));
     await server.ready();
   }
-  const recorded = (await server.metrics()).finished;
+  const recorded = (await server.metrics()).yours.finished;
   console.error("accepted", accepted, "recorded", JSON.stringify(recorded));
   console.log(JSON.stringify({ env, accepted, recorded, rows }, null, 1));
 } finally { await server.stop(); }

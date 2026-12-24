@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cancelJob, getJobs, getMetrics, submitJob } from "./api/faasApi";
+import { cancelJob, getJobs, getKey, getMetrics, setKey, submitJob } from "./api/faasApi";
 import MetricsPanel from "./components/MetricsPanel";
 import JobStatus from "./components/JobStatus";
 import "./App.css";
@@ -13,6 +13,7 @@ export default function App() {
     System.out.println("Hello from FaaS");
   }
 }`);
+  const [key, updateKey] = useState(getKey);
   const [count, setCount] = useState(1);
   const [jobs, setJobs] = useState([]);
   const [metrics, setMetrics] = useState(null);
@@ -22,6 +23,7 @@ export default function App() {
   useEffect(() => {
     let timer;
     let stopped = false;
+    if (!key) return;
     // The next poll is planned only after this one ends, so slow answers never pile up.
     const poll = async () => {
       try {
@@ -40,7 +42,7 @@ export default function App() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [key]);
 
   const attempt = async (action) => {
     try {
@@ -60,7 +62,20 @@ export default function App() {
         🚀 <span>FaaS Platform</span>
       </header>
 
-      {connection && <p className="alert" role="alert">Not up to date: {connection}</p>}
+      <label className="key">
+        API key{" "}
+        <input
+          type="password"
+          autoComplete="off"
+          value={key}
+          onChange={(e) => {
+            setKey(e.target.value);
+            updateKey(getKey());
+          }}
+        />
+      </label>
+
+      {key && connection && <p className="alert" role="alert">Not up to date: {connection}</p>}
       <MetricsPanel metrics={metrics} />
 
       <div className="editor-panel">
@@ -75,7 +90,7 @@ export default function App() {
             value={count}
             onChange={(e) => setCount(Math.min(50, Math.max(1, Math.trunc(+e.target.value) || 1)))}
           />
-          <button onClick={run}>Run</button>
+          <button onClick={run} disabled={!key}>Run</button>
         </div>
         {problem && <p className="alert" role="alert">{problem}</p>}
       </div>
