@@ -1,0 +1,136 @@
+package com.example.faas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/** Runs real hostile and ordinary jobs through the queue and the workers. */
+@SpringBootTest
+class JobIsolationTests {
+
+    @BeforeAll
+    static void buildSandbox() throws Exception {
+        SandboxContainers.buildImage();
+    }
+
+    @Autowired
+    JobService service;
+
+    private static String program(String body) {
+        return "public class Main { public static void main(String[] args) throws Exception { " + body + " } }";
+    }
+
+    private Job await(String id) throws InterruptedException {
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(90));
+        while (Instant.now().isBefore(deadline)) {
+            for (Job job : service.getAllJobs()) {
+                if (job != null && Objects.equals(job.getId(), id)
+                        && job.getStatus() != JobStatus.PENDING && job.getStatus() != JobStatus.RUNNING) {
+                    return job;
+                }
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("job did not finish");
+    }
+
+    private Job run(String body, long timeoutSeconds) throws InterruptedException {
+        return await(service.submitJob(program(body), timeoutSeconds).getId());
+    }
+
+    @Test
+    void jobsRunningTogetherKeepTheirOwnOutput() throws Exception {
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (int i = 0; i < 20; i++) {
+            expected.put(service.submitJob(program("System.out.println(\"job-" + i + "\");"), 20).getId(), "job-" + i);
+        }
+        List<String> wrong = new ArrayList<>();
+        for (Map.Entry<String, String> entry : expected.entrySet()) {
+            Job job = await(entry.getKey());
+            if (job.getStatus() != JobStatus.COMPLETED || !entry.getValue().equals(String.valueOf(job.getOutput()).strip())) {
+                wrong.add(entry.getValue() + " -> " + job.getStatus() + " " + job.getOutput());
+            }
+        }
+        assertThat(wrong).isEmpty();
+    }
+
+    @Test
+    void compileErrorIsReportedAsOne() throws Exception {
+        Job job = await(service.submitJob("public class Main { void broken( }", 20).getId());
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getError()).contains("Compilation failed").contains("Main.java:1").doesNotContain("ClassNotFound");
+    }
+
+    @Test
+    void userExceptionKeepsItsMessage() throws Exception {
+        Job job = run("throw new IllegalStateException(\"my message\");", 20);
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getError()).contains("IllegalStateException: my message").doesNotContain("InvocationTargetException");
+    }
+
+    @Test
+    void timedOutCodeStopsRunning() throws Exception {
+        assertThat(run("while (true) {}", 3).getStatus()).isEqualTo(JobStatus.TIMEOUT);
+        long busy = Thread.getAllStackTraces().values().stream()
+                .filter(stack -> stack.length > 0 && stack[0].getClassName().equals("Main")).count();
+        assertThat(busy).as("user code still running inside the server").isZero();
+        assertThat(SandboxContainers.running()).as("sandbox containers left behind").isEmpty();
+    }
+
+    @Test
+    void jobCannotSeeTheServersFilesOrEnvironment() throws Exception {
+        String serverFile = java.nio.file.Path.of("pom.xml").toAbsolutePath().toString().replace("\\", "\\\\");
+        Job job = run("System.out.println(new java.io.File(\"" + serverFile + "\").exists() + \" \" + System.getProperty(\"user.name\")"
+                + " + \" \" + System.getenv().containsKey(\"JAVA_TEST_CANARY\") + \" \" + System.getProperty(\"java.class.path\").contains(\"spring\"));", 20);
+        assertThat(job.getOutput()).startsWith("false ").endsWith("false false\n").doesNotContain(System.getProperty("user.name"));
+    }
+
+    @Test
+    void jobHasNoNetwork() throws Exception {
+        Job job = run("var s = new java.net.Socket(); s.connect(new java.net.InetSocketAddress(\"1.1.1.1\", 443), 3000);"
+                + " System.out.println(\"connected\");", 20);
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getOutput()).doesNotContain("connected");
+    }
+
+    @Test
+    void hugeOutputIsCutOff() throws Exception {
+        Job job = run("String s = \"x\".repeat(1 << 20); for (int i = 0; i < 40; i++) System.out.print(s);", 20);
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getOutput().length()).isLessThanOrEqualTo(64 * 1024);
+        assertThat(job.getError()).isEqualTo("Output limit of 65536 bytes exceeded");
+    }
+
+    @Test
+    void memoryBombFailsOnlyItsOwnJob() throws Exception {
+        Job bomb = run("var l = new java.util.ArrayList<long[]>(); while (true) l.add(new long[1 << 20]);", 20);
+        assertThat(bomb.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(bomb.getError()).containsAnyOf("OutOfMemoryError", "Memory limit");
+        assertThat(run("System.out.print(\"ok\");", 20).getOutput()).isEqualTo("ok");
+    }
+
+    @Test
+    void forkBombIsCapped() throws Exception {
+        Job job = run("for (int i = 0; i < 3000; i++) new ProcessBuilder(\"sleep\", \"60\").start(); System.out.print(\"started all\");", 20);
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(SandboxContainers.running()).isEmpty();
+    }
+
+    /** Before isolation this ended the whole test process. */
+    @Test
+    void exitEndsOnlyTheJob() throws Exception {
+        assertThat(run("System.out.print(\"bye\"); System.out.flush(); System.exit(3);", 20).getError()).contains("exit code 3");
+        assertThat(run("System.out.print(\"still here\");", 20).getOutput()).isEqualTo("still here");
+    }
+}
