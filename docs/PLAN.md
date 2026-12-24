@@ -7,8 +7,8 @@ What is proven and what is not: [GAPS.md](GAPS.md).
 
 - [x] 1. `main`, build fix, benchmark scripts and baseline
 - [x] 2. CI and dependency upgrades
-- [ ] 3. Isolation: on `main`, but the audit found faults F1 to F5 in it
-- [ ] 4. Redis state and recovery. Also: split the API from the workers, and remove stopped sandboxes left by a dead worker
+- [x] 3. Isolation, with faults F1 to F6 fixed
+- [x] 4. Redis state and recovery, with the API split from the workers
 - [ ] 5. API, then frontend
 - [ ] 6. Load tests and tuning
 - [ ] 7. README, INTERVIEW.md, resume bullets
