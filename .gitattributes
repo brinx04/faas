@@ -4,6 +4,3 @@
 *.conf text eol=lf
 mvnw text eol=lf
 Dockerfile text eol=lf
-# These run on Linux, so they need Linux line endings even in a Windows checkout.
-*.sh text eol=lf
-mvnw text eol=lf
