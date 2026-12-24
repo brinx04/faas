@@ -63,8 +63,13 @@ public class JobStore {
         this.limits = limits;
     }
 
-    /** One worker's right to run one attempt of a job. */
-    public record Claim(String jobId, String entry, String attempt, String code, Duration limit, String workerId) {
+    /**
+     * One worker's right to run one attempt of a job.
+     *
+     * @param content the source code, or for a CALL its input
+     */
+    public record Claim(String jobId, String entry, String attempt, Job.Kind kind, String content, String function,
+            String version, Duration limit, String workerId) {
     }
 
     /** @param created false if the idempotency key had been used for the same request before */
@@ -74,14 +79,26 @@ public class JobStore {
     // ---- Callers
 
     public Submission submit(String code, long timeoutSeconds, String idempotencyKey) {
-        String key = idempotencyKey == null ? "" : idempotencyKey;
-        List<?> reply = redis.execute(SUBMIT, List.of(), UUID.randomUUID().toString(), code,
-                String.valueOf(timeoutSeconds), String.valueOf(limits.queueCapacity()), key,
-                sha256(timeoutSeconds + "\n" + code), keepSeconds());
+        return submit(Job.Kind.RUN, code, "", "", timeoutSeconds, idempotencyKey);
+    }
+
+    /** @param version null for the latest version that is ready */
+    public Submission call(String function, Integer version, String input, long timeoutSeconds, String idempotencyKey) {
+        return submit(Job.Kind.CALL, input, function, version == null ? "" : version.toString(), timeoutSeconds,
+                idempotencyKey);
+    }
+
+    private Submission submit(Job.Kind kind, String content, String function, String version, long timeoutSeconds,
+            String idempotencyKey) {
+        List<?> reply = redis.execute(SUBMIT, List.of(), UUID.randomUUID().toString(), String.valueOf(timeoutSeconds),
+                String.valueOf(limits.queueCapacity()), idempotencyKey == null ? "" : idempotencyKey,
+                sha256(String.join("\n", kind.name(), function, version, String.valueOf(timeoutSeconds), content)),
+                keepSeconds(), kind.name(), content, function, version);
         return switch ((String) reply.getFirst()) {
             case "ACCEPTED" -> new Submission((String) reply.get(1), true);
             case "EXISTING" -> new Submission((String) reply.get(1), false);
             case "FULL" -> throw new QueueFullException();
+            case "NOT_READY" -> throw new FunctionNotReadyException(function);
             default -> throw new IdempotencyMismatchException();
         };
     }
@@ -107,6 +124,11 @@ public class JobStore {
         return "UNKNOWN".equals(status) ? Optional.empty() : Optional.of(JobStatus.valueOf(status));
     }
 
+    /** Cheaper than reading the whole job. */
+    public Optional<JobStatus> status(String id) {
+        return Optional.ofNullable(redis.<String, String>opsForHash().get("faas:job:" + id, "status")).map(JobStatus::valueOf);
+    }
+
     // ---- Workers
 
     /** Safe to call at any time, also after Redis has lost its data. */
@@ -124,11 +146,12 @@ public class JobStore {
     public Optional<Claim> take(String workerId, Duration lease, int maxAttempts) {
         List<?> reply = redis.execute(TAKE, List.of(), workerId, String.valueOf(lease.toMillis()),
                 String.valueOf(maxAttempts), keepSeconds());
-        if (reply == null || reply.size() < 5) { // an empty reply arrives as a list holding one null
+        if (reply == null || reply.size() < 8) { // an empty reply arrives as a list holding one null
             return Optional.empty();
         }
         return Optional.of(new Claim((String) reply.get(0), (String) reply.get(1), (String) reply.get(2),
-                (String) reply.get(3), Duration.ofSeconds(Long.parseLong((String) reply.get(4))), workerId));
+                Job.Kind.valueOf((String) reply.get(5)), (String) reply.get(3), (String) reply.get(6), (String) reply.get(7),
+                Duration.ofSeconds(Long.parseLong((String) reply.get(4))), workerId));
     }
 
     /** @return false if the job was cancelled or handed to another worker */
@@ -229,11 +252,13 @@ public class JobStore {
     private static Job toJob(Map<String, String> f, boolean full) {
         Timings timings = new Timings(number(f, "createMs"), number(f, "startMs"), number(f, "compileMs"), number(f, "runMs"));
         Long exitCode = number(f, "exitCode");
-        return new Job(f.get("id"), JobStatus.valueOf(f.get("status")), Integer.parseInt(f.get("attempts")),
+        Job.Kind kind = Job.Kind.valueOf(f.get("kind"));
+        Long version = number(f, "version");
+        return new Job(f.get("id"), kind, f.get("function"), version == null ? null : version.intValue(), JobStatus.valueOf(f.get("status")), Integer.parseInt(f.get("attempts")),
                 Long.parseLong(f.get("timeoutSeconds")), f.get("workerId"),
                 time(f, "submittedAt"), time(f, "startedAt"), time(f, "finishedAt"),
                 full ? f.get("output") : preview(f.get("output")), full ? f.get("error") : preview(f.get("error")),
-                exitCode == null ? null : exitCode.intValue(), timings, full ? f.get("code") : null);
+                exitCode == null ? null : exitCode.intValue(), timings, full && kind != Job.Kind.CALL ? f.get("content") : null);
     }
 
     private static String preview(String text) {
@@ -270,7 +295,7 @@ public class JobStore {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String sha256(String text) {
+    static String sha256(String text) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes(text)));
         } catch (NoSuchAlgorithmException e) {

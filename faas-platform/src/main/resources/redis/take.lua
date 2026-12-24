@@ -17,6 +17,15 @@ local function next_entry()
   return new and new[1][2][1]
 end
 
+-- If the job was building a function version, that version will never be ready.
+local function fail_build(key, why)
+  local job = redis.call('HMGET', key, 'kind', 'function', 'version')
+  if job[1] == 'BUILD' then
+    local built = 'faas:function:' .. job[2] .. ':' .. job[3]
+    if redis.call('EXISTS', built) == 1 then redis.call('HSET', built, 'status', 'FAILED', 'error', why) end
+  end
+end
+
 while true do
   local entry = next_entry()
   if not entry then return nil end
@@ -27,11 +36,12 @@ while true do
     if tonumber(redis.call('HGET', key, 'attempts')) < max then
       local attempt = redis.call('HINCRBY', key, 'attempts', 1)
       redis.call('HSET', key, 'status', 'RUNNING', 'workerId', worker, 'startedAt', now)
-      local job = redis.call('HMGET', key, 'code', 'timeoutSeconds')
-      return {id, entry[1], tostring(attempt), job[1], job[2]}
+      local job = redis.call('HMGET', key, 'content', 'timeoutSeconds', 'kind', 'function', 'version')
+      return {id, entry[1], tostring(attempt), job[1], job[2], job[3], job[4] or '', job[5] or ''}
     end
     redis.call('HSET', key, 'status', 'ABANDONED', 'finishedAt', now, 'error',
       'Given up after ' .. max .. ' attempts, because the worker stopped or could not run it each time')
+    fail_build(key, 'The build was given up')
     redis.call('EXPIRE', key, keep)
     redis.call('ZADD', 'faas:abandoned', now, id)
     redis.call('HINCRBY', 'faas:totals', 'ABANDONED', 1)
