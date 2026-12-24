@@ -73,7 +73,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 ### Attacks
 
-`node bench/attacks.mjs`, one run each, in containers capped at 2 CPUs, 768 MB and 256 processes to protect the test machine. Those caps belong to the test, not to the original project.
+`node bench/attacks-legacy.mjs`, one run each, in containers capped at 2 CPUs, 768 MB and 256 processes to protect the test machine. Those caps belong to the test, not to the original project.
 
 | Attack | Reported status | What happened | Server alive |
 |---|---|---|---|
@@ -93,7 +93,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 ## Isolated jobs: attacks again
 
 - **Commit:** `f487687`, 2026-12-24, same machine, one run
-- **How:** `node bench/attacks.mjs http://127.0.0.1:18300`. All seven ran one after another on the same server, with an ordinary job after each.
+- **How:** `node bench/attacks-legacy.mjs http://127.0.0.1:18300`. All seven ran one after another on the same server, with an ordinary job after each.
 
 | Attack | Status | What stopped it | Server alive | Next job worked | Sandboxes left running |
 |---|---|---|---|---|---|
