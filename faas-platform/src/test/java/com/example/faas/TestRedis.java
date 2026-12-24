@@ -15,6 +15,11 @@ final class TestRedis {
     private static final GenericContainer<?> CONTAINER =
             new GenericContainer<>(DockerImageName.parse("redis:8.12-alpine")).withExposedPorts(6379);
 
+    /** Set up like the real one, but small enough to fill in a test. */
+    private static final GenericContainer<?> SMALL =
+            new GenericContainer<>(DockerImageName.parse("redis:8.12-alpine")).withExposedPorts(6379)
+                    .withCommand("redis-server", "--maxmemory", "20mb", "--maxmemory-policy", "noeviction");
+
     static {
         CONTAINER.start();
     }
@@ -29,10 +34,25 @@ final class TestRedis {
         registry.add("faas.sandbox.group", () -> "faas-test");
     }
 
+    static void configureSmall(DynamicPropertyRegistry registry) {
+        SMALL.start();
+        registry.add("spring.data.redis.host", SMALL::getHost);
+        registry.add("spring.data.redis.port", SMALL::getFirstMappedPort);
+    }
+
+    static StringRedisTemplate emptySmall() {
+        SMALL.start();
+        return empty(SMALL);
+    }
+
     /** An empty store on database 1, so that it shares nothing with the application under test. */
     static StringRedisTemplate empty() {
+        return empty(CONTAINER);
+    }
+
+    private static StringRedisTemplate empty(GenericContainer<?> container) {
         RedisStandaloneConfiguration config =
-                new RedisStandaloneConfiguration(CONTAINER.getHost(), CONTAINER.getFirstMappedPort());
+                new RedisStandaloneConfiguration(container.getHost(), container.getFirstMappedPort());
         config.setDatabase(1);
         LettuceConnectionFactory factory = new LettuceConnectionFactory(config);
         factory.afterPropertiesSet();
@@ -46,7 +66,7 @@ final class TestRedis {
     }
 
     static JobLimits limits(int capacity) {
-        return new JobLimits(capacity, 1_000, 1_000, 60, 5, Duration.ofHours(1));
+        return new JobLimits(capacity, 1_000, 1_000, 60, 5, Duration.ofHours(1), 40, 75);
     }
 
     static JobStore store(StringRedisTemplate redis, int capacity) {

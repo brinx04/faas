@@ -44,7 +44,7 @@ So a job can start more than once, but only one result is recorded. After three 
 | `GET /api/v1/functions`, `GET /api/v1/functions/{name}/versions` | List functions, or one function's versions and build errors |
 | `DELETE /api/v1/functions/{name}` | Delete a function and all its versions |
 
-Bad input gets 400. When 1,000 jobs are waiting or running, new ones get 429 with `Retry-After`. Finished jobs are kept for 24 hours.
+Bad input gets 400. When 1,000 jobs are waiting or running, new ones get 429 with `Retry-After`. Finished jobs, and their idempotency keys, are kept for 1 hour, or less if together they use more than 40% of Redis's memory limit. New work gets 429 once Redis is 75% full, and `/health` then says `STORAGE_FULL`.
 
 ## Deploy once, call many times
 
