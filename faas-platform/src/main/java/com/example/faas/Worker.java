@@ -195,10 +195,10 @@ public class Worker implements MessageListener, SmartLifecycle {
 
     /** A version never changes, so its classes can be kept. Null if the function has been deleted. */
     private byte[] classesOf(Claim claim) {
-        String key = claim.function() + ":" + claim.version();
+        String key = claim.owner() + "/" + claim.function() + ":" + claim.version();
         byte[] classes = builtClasses.get(key);
         if (classes == null) {
-            classes = functions.classes(claim.function(), claim.version());
+            classes = functions.classes(claim.owner(), claim.function(), claim.version());
             if (classes != null) {
                 builtClasses.put(key, classes);
             }

@@ -57,22 +57,33 @@ const PROJECT = "faas-bench";
 export const compose = async (...args) =>
   (await promisify(execFile)("docker", ["compose", "-p", PROJECT, ...args], {
     cwd: execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(),
-    env: { ...process.env, FAAS_API_PORT: String(API_PORT) },
+    // One key does all the work in these tests, so it may use the whole queue and every slot.
+    env: { FAAS_ACTIVE_PER_KEY: "1000", FAAS_IN_QUEUE_PER_KEY: process.env.FAAS_WORKER_SLOTS ?? "4",
+      ...process.env, FAAS_API_PORT: String(API_PORT) },
   })).stdout.trim();
 export const sandboxes = async (...filters) =>
   (await docker("ps", "--filter", `label=faas.sandbox=${PROJECT}`, "--format", "{{.Names}}", ...filters))
     .split("\n").filter(Boolean);
 
+/** Makes an API key for a new or existing owner. */
+export async function addKey(owner) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await compose("exec", "-T", "api", "keys", "add", owner); }
+    catch (e) { if (attempt === 10) throw e; await sleep(1000); }
+  }
+}
+
 /** Starts this checkout with Docker Compose and empty data. */
 export async function startCurrent() {
   await compose("down", "--volumes");
   await compose("up", "--detach", "--build", "redis", "sandbox-image", "api", "worker");
-  const server = currentClient(`http://127.0.0.1:${API_PORT}`);
+  const server = currentClient(`http://127.0.0.1:${API_PORT}`, await addKey("bench"));
   await server.ready();
   return { ...server, stop: () => compose("down", "--volumes") };
 }
 
-export function currentClient(base) {
+export function currentClient(base, key) {
+  const auth = { Authorization: `Bearer ${key}` };
   const stats = { refused: 0 };
   const jobs = `${base}/api/v1/jobs`;
   const client = {
@@ -87,11 +98,11 @@ export function currentClient(base) {
       }
       throw new Error("server did not start");
     },
-    metrics: async () => (await fetch(`${base}/api/v1/metrics`)).json(),
+    metrics: async () => (await fetch(`${base}/api/v1/metrics`, { headers: auth })).json(),
     /** The idempotency key makes it safe to send again after any network error. */
     async submit(code, timeoutSeconds) {
       const request = { method: "POST", body: JSON.stringify({ code, timeoutSeconds }),
-        headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() } };
+        headers: { ...auth, "Content-Type": "application/json", "Idempotency-Key": randomUUID() } };
       for (let attempt = 1; ; attempt++) {
         let res;
         try { res = await fetch(jobs, request); } catch (e) {
@@ -107,11 +118,13 @@ export function currentClient(base) {
       }
     },
     async get(id) {
-      const res = await fetch(`${jobs}/${id}`);
+      const res = await fetch(`${jobs}/${id}`, { headers: auth });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`job: HTTP ${res.status}`);
       return res.json();
     },
+    cancel: (id) => fetch(`${jobs}/${id}/cancel`, { method: "POST", headers: auth }),
+    abandoned: async () => (await fetch(`${jobs}/abandoned`, { headers: auth })).json(),
     async finished(ids) {
       const done = new Map();
       const todo = [...ids];

@@ -26,14 +26,14 @@ while true do
     if tonumber(redis.call('HGET', key, 'attempts')) < max then
       local attempt = redis.call('HINCRBY', key, 'attempts', 1)
       redis.call('HSET', key, 'status', 'RUNNING', 'workerId', worker, 'startedAt', now)
-      local job = redis.call('HMGET', key, 'content', 'timeoutSeconds', 'kind', 'function', 'version')
-      return {id, entry[1], tostring(attempt), job[1], job[2], job[3], job[4] or '', job[5] or ''}
+      local job = redis.call('HMGET', key, 'content', 'timeoutSeconds', 'kind', 'function', 'version', 'owner')
+      return {id, entry[1], tostring(attempt), job[1], job[2], job[3], job[4] or '', job[5] or '', job[6]}
     end
     redis.call('HSET', key, 'error',
       'Given up after ' .. max .. ' attempts, because the worker stopped or could not run it each time')
     fail_build(key, 'The build was given up')
-    redis.call('ZADD', 'faas:abandoned', now, id)
-    ended(key, id, entry[1], 'ABANDONED', now)
+    redis.call('ZADD', 'faas:abandoned:' .. redis.call('HGET', key, 'owner'), now, id)
+    ended(key, id, 'ABANDONED', now)
   else
     redis.call('XACK', 'faas:queue', 'workers', entry[1])
     redis.call('XDEL', 'faas:queue', entry[1])

@@ -17,6 +17,8 @@ import com.example.faas.SandboxResult.Timings;
 /** The rules for versions, against a real Redis and without sandboxes. */
 class FunctionStoreTests {
 
+    private static final String ME = "me";
+
     private static final Duration LEASE = Duration.ofMinutes(1);
     private static final String CLASSES = Base64.getEncoder().encodeToString("classes".getBytes());
 
@@ -39,27 +41,27 @@ class FunctionStoreTests {
     }
 
     private void deployReady(String code) {
-        functions.deploy("f", code);
+        functions.deploy(ME, "f", code);
         finish(take(), JobStatus.COMPLETED, CLASSES, null);
     }
 
     private BuildStatus status(int version) {
-        return functions.find("f", version).orElseThrow().status();
+        return functions.find(ME, "f", version).orElseThrow().status();
     }
 
     @Test
     void versionIsBuiltOnceThenCallable() {
-        functions.deploy("f", "one");
+        functions.deploy(ME, "f", "one");
         assertThat(status(1)).isEqualTo(BuildStatus.BUILDING);
-        assertThatThrownBy(() -> jobs.call("f", null, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
+        assertThatThrownBy(() -> jobs.call(ME, "f", null, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
 
         Claim build = take();
         assertThat(build.kind()).isEqualTo(Job.Kind.BUILD);
         finish(build, JobStatus.COMPLETED, CLASSES, null);
         assertThat(status(1)).isEqualTo(BuildStatus.READY);
-        assertThat(functions.classes("f", "1")).isEqualTo("classes".getBytes());
+        assertThat(functions.classes(ME, "f", "1")).isEqualTo("classes".getBytes());
 
-        jobs.call("f", null, "1", 3, null);
+        jobs.call(ME, "f", null, "1", 3, null);
         Claim call = take();
         assertThat(call.kind()).isEqualTo(Job.Kind.CALL);
         assertThat(call.content()).isEqualTo("1");
@@ -68,62 +70,62 @@ class FunctionStoreTests {
 
     @Test
     void sameCodeAgainMakesNoNewVersion() {
-        assertThat(functions.deploy("f", "one").created()).isTrue();
-        assertThat(functions.deploy("f", "one").created()).isFalse();
-        assertThat(functions.versions("f")).hasSize(1);
-        assertThat(functions.deploy("f", "two").version().version()).isEqualTo(2);
+        assertThat(functions.deploy(ME, "f", "one").created()).isTrue();
+        assertThat(functions.deploy(ME, "f", "one").created()).isFalse();
+        assertThat(functions.versions(ME, "f")).hasSize(1);
+        assertThat(functions.deploy(ME, "f", "two").version().version()).isEqualTo(2);
     }
 
     @Test
     void failedBuildLeavesTheOldVersionActive() {
         deployReady("one");
-        functions.deploy("f", "broken");
+        functions.deploy(ME, "f", "broken");
         finish(take(), JobStatus.COMPILE_ERROR, "", "missing ;");
-        assertThat(functions.find("f", 2).orElseThrow().error()).isEqualTo("missing ;");
-        jobs.call("f", null, "1", 3, null);
+        assertThat(functions.find(ME, "f", 2).orElseThrow().error()).isEqualTo("missing ;");
+        jobs.call(ME, "f", null, "1", 3, null);
         assertThat(take().version()).isEqualTo("1");
-        assertThatThrownBy(() -> jobs.call("f", 2, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
+        assertThatThrownBy(() -> jobs.call(ME, "f", 2, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
     }
 
     @Test
     void olderBuildThatEndsLastDoesNotReplaceTheNewerVersion() {
-        functions.deploy("f", "one");
-        functions.deploy("f", "two");
+        functions.deploy(ME, "f", "one");
+        functions.deploy(ME, "f", "two");
         Claim first = take();
         Claim second = take();
         finish(second, JobStatus.COMPLETED, CLASSES, null);
         finish(first, JobStatus.COMPLETED, CLASSES, null);
-        jobs.call("f", null, "1", 3, null);
+        jobs.call(ME, "f", null, "1", 3, null);
         assertThat(take().version()).isEqualTo("2");
     }
 
     @Test
     void cancelledBuildIsMarkedFailed() {
-        functions.deploy("f", "one");
-        jobs.cancel(jobs.recent(1).getFirst().id());
+        functions.deploy(ME, "f", "one");
+        jobs.cancel(ME, jobs.recent(ME, 1).getFirst().id());
         assertThat(status(1)).isEqualTo(BuildStatus.FAILED);
-        assertThat(functions.deploy("f", "one").created()).as("a failed build can be tried again").isTrue();
+        assertThat(functions.deploy(ME, "f", "one").created()).as("a failed build can be tried again").isTrue();
     }
 
     @Test
     void deletedFunctionStaysDeletedAndNumbersAreNotReused() {
         deployReady("one");
-        functions.deploy("f", "two");
+        functions.deploy(ME, "f", "two");
         Claim building = take();
-        assertThat(functions.delete("f")).isTrue();
+        assertThat(functions.delete(ME, "f")).isTrue();
         finish(building, JobStatus.COMPLETED, CLASSES, null);
-        assertThat(functions.versions("f")).isEmpty();
-        assertThatThrownBy(() -> jobs.call("f", null, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
-        assertThat(functions.deploy("f", "one").version().version()).isEqualTo(3);
+        assertThat(functions.versions(ME, "f")).isEmpty();
+        assertThatThrownBy(() -> jobs.call(ME, "f", null, "1", 3, null)).isInstanceOf(FunctionNotReadyException.class);
+        assertThat(functions.deploy(ME, "f", "one").version().version()).isEqualTo(3);
     }
 
     @Test
     void numberOfVersionsIsLimited() {
         for (int i = 0; i < 5; i++) {
-            functions.deploy("f", "code " + i);
+            functions.deploy(ME, "f", "code " + i);
         }
-        assertThatThrownBy(() -> functions.deploy("f", "one more")).isInstanceOf(InvalidJobException.class);
-        functions.delete("f");
-        assertThat(functions.deploy("f", "one more").created()).isTrue();
+        assertThatThrownBy(() -> functions.deploy(ME, "f", "one more")).isInstanceOf(InvalidJobException.class);
+        functions.delete(ME, "f");
+        assertThat(functions.deploy(ME, "f", "one more").created()).isTrue();
     }
 }

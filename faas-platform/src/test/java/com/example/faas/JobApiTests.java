@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 /** The HTTP rules, without workers, so queued jobs stay queued. */
 class JobApiTests {
 
+    private static final String ME = "me";
+
     private static final String JOBS = "/api/v1/jobs";
     private static final String GOOD = "{\"code\":\"x\"}";
 
@@ -32,7 +34,7 @@ class JobApiTests {
         store = TestRedis.store(TestRedis.empty(), 5);
         mvc = MockMvcBuilders
                 .standaloneSetup(new JobController(store, TestRedis.limits(5)))
-                .setControllerAdvice(new ErrorHandler()).build();
+                .defaultRequest(get("/").requestAttr(ApiKeyCheck.OWNER, ME)).setControllerAdvice(new ErrorHandler()).build();
     }
 
     private static MockHttpServletRequestBuilder submission(String json) {
@@ -54,7 +56,7 @@ class JobApiTests {
             "{\"code\":\"x\",\"timeoutSeconds\":1e15}", "{\"code\":\"x\",\"timeoutSeconds\":\"soon\"}", "not json"})
     void badJobIsRefused(String json) throws Exception {
         send(json).andExpect(status().isBadRequest());
-        assertThat(store.recent(10)).isEmpty();
+        assertThat(store.recent(ME, 10)).isEmpty();
     }
 
     @Test
@@ -78,7 +80,7 @@ class JobApiTests {
             send(GOOD).andExpect(status().isAccepted());
         }
         send(GOOD).andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
-        assertThat(store.recent(10)).hasSize(5);
+        assertThat(store.recent(ME, 10)).hasSize(5);
     }
 
     @Test

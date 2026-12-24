@@ -39,3 +39,12 @@
 .alert {
   color: var(--error);
 }
+
+.key {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.key input {
+  width: min(420px, 100%);
+}
