@@ -1,49 +1,49 @@
 {
  "env": {
-  "date": "2026-12-24T17:17:54.450Z",
-  "commit": "6f15dcb",
+  "date": "2026-12-24T17:23:46.249Z",
+  "commit": "a06c01f-dirty",
   "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
   "logicalCpus": 20,
   "hostMemoryGb": 15.6,
   "os": "Windows_NT 10.0.26300",
   "docker": "29.10.1",
   "dockerMemoryGb": 7.6,
-  "otherContainersRunning": 15
+  "otherContainersRunning": 3
  },
  "results": {
   "API restarted": {
    "accepted": 12,
    "correct": 12,
    "startedMoreThanOnce": 0,
-   "allEndedMs": 5698
+   "allEndedMs": 6120
   },
   "API killed": {
    "accepted": 12,
    "correct": 12,
    "startedMoreThanOnce": 0,
-   "allEndedMs": 5286
+   "allEndedMs": 5350
   },
   "worker restarted normally": {
    "accepted": 12,
    "correct": 12,
-   "startedMoreThanOnce": 4,
-   "allEndedMs": 12293
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 9996
   },
   "Redis restarted normally": {
    "accepted": 12,
    "correct": 12,
    "startedMoreThanOnce": 0,
-   "allEndedMs": 5493
+   "allEndedMs": 5610
   },
   "Redis killed": {
    "accepted": 12,
    "correct": 12,
    "startedMoreThanOnce": 0,
-   "allEndedMs": 4953
+   "allEndedMs": 5807
   },
   "worker killed during an infinite loop, then nothing restarts it for 5 s": {
    "orphanStillRunningAfter5s": true,
-   "orphanGoneMs": 18328,
+   "orphanGoneMs": 18739,
    "finalStatus": "CANCELLED",
    "sandboxesLeft": 0
   },
@@ -52,10 +52,12 @@
    "correct": 1,
    "startedMoreThanOnce": 1,
    "allEndedMs": 4,
-   "takenByAnotherWorker": false,
-   "resultUnchangedByLateWorker": false,
-   "recordedMoreAfterThaw": 1,
-   "lateWorkerLogged": true
+   "finishedByTheOtherWorker": true,
+   "resultUnchangedByLateWorker": true,
+   "recordedAgainAfterThaw": 0,
+   "lateWorkerSaid": [
+    "Discarded a late result for job e5002dc8-1b3a-416b-86a3-fac745a2223e, attempt 1"
+   ]
   },
   "job whose worker dies every time": {
    "status": "ABANDONED",
@@ -67,8 +69,8 @@
    "accepted": 1001,
    "refusedWith429": 299,
    "waitingAndRunning": 1000,
-   "slowestHealthCheckMs": 15,
-   "drainedAfterCancelMs": 2255,
+   "slowestHealthCheckMs": 5,
+   "drainedAfterCancelMs": 2037,
    "acceptsAgain": true
   }
  }

@@ -27,7 +27,7 @@ final class SandboxContainers {
     /** A container like the ones a worker makes, which waits for source code that never comes. */
     static String startEndless(String worker) throws Exception {
         String name = "faas." + worker + "." + java.util.UUID.randomUUID();
-        docker("run", "--detach", "--interactive", "--name", name, "--label", "faas.sandbox=faas-test", "faas-sandbox", "120");
+        docker("run", "--detach", "--interactive", "--name", name, "--label", "faas.sandbox=faas-test", "faas-sandbox", "120", "run");
         return name;
     }
 
