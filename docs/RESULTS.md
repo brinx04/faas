@@ -31,7 +31,7 @@ Every number here comes from a script in `bench/`; raw output is in `bench/resul
 | 50 concurrent | 3 | 9 / 769 | 50 | 16227 | 170 | 282 | yes |
 | 100 concurrent | 3 | 5 / 884 | 100 | 13033 | 387 | 907 | yes |
 
-**Speed counts jobs that finished, right or wrong.** Above one job at a time almost all of them were wrong, so those speeds are not a target to beat. The only row pair where speed and correctness hold together is 1 concurrent.
+**Speed counts jobs that finished, right or wrong.** Above one job at a time almost all of them were wrong, so those speeds are not a target to beat. Only the "1 concurrent" rows are both fast and correct.
 
 "Never seen finished" means a client waited 15 seconds without seeing the result. The causes are jobs lost from the unlocked map and `/jobs` returning HTTP 500 once that map is corrupted. Latency is what a client sees, with the job list polled about every 20 ms.
 
