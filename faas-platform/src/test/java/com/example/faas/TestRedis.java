@@ -45,8 +45,12 @@ final class TestRedis {
         return redis;
     }
 
+    static JobLimits limits(int capacity) {
+        return new JobLimits(capacity, 1_000, 1_000, 60, 5, Duration.ofHours(1));
+    }
+
     static JobStore store(StringRedisTemplate redis, int capacity) {
-        JobStore store = new JobStore(redis, new JobLimits(capacity, 1_000, 60, Duration.ofHours(1)));
+        JobStore store = new JobStore(redis, limits(capacity));
         store.createGroup();
         return store;
     }
