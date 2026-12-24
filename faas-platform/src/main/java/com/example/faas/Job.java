@@ -15,10 +15,12 @@ public class Job {
     private volatile JobStatus status = JobStatus.PENDING;
 
     private Integer workerId;
+    private final Instant submittedAt = Instant.now();
     private Instant startedAt;
     private Instant finishedAt;
 
     private long executionTimeMs;
+    private SandboxResult.Timings timings;
     private long timeoutSeconds;
 
     private String output;
