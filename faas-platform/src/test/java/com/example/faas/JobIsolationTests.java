@@ -121,7 +121,7 @@ class JobIsolationTests {
         for (int i = 0; i < 12; i++) {
             // The real worker removes the containers of workers that do not report.
             store.reportWorker("worker-test", 1, 1);
-            sandbox.run(program("while (true) {}"), Duration.ofMillis(1), "worker-test");
+            sandbox.run(Sandbox.Task.run(program("while (true) {}")), Duration.ofMillis(1), "worker-test");
         }
         store.reportWorker("worker-test", 1, null);
         assertThat(SandboxContainers.existing()).isEmpty();

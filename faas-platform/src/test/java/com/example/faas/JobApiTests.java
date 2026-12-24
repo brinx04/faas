@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Duration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,7 @@ class JobApiTests {
     void setUp() {
         store = TestRedis.store(TestRedis.empty(), 5);
         mvc = MockMvcBuilders
-                .standaloneSetup(new JobController(store, new JobLimits(5, 1_000, 60, Duration.ofHours(1))))
+                .standaloneSetup(new JobController(store, TestRedis.limits(5)))
                 .setControllerAdvice(new ErrorHandler()).build();
     }
 
