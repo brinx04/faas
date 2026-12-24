@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -23,8 +22,8 @@ public class FunctionStore {
     private static final int BUILD_TIMEOUT_SECONDS = 10;
 
     @SuppressWarnings("rawtypes")
-    private static final RedisScript<List> DEPLOY = RedisScript.of(new ClassPathResource("redis/deploy.lua"), List.class);
-    private static final RedisScript<Long> DELETE = RedisScript.of(new ClassPathResource("redis/delete.lua"), Long.class);
+    private static final RedisScript<List> DEPLOY = Scripts.unlessFull("deploy", List.class);
+    private static final RedisScript<Long> DELETE = Scripts.always("delete", Long.class);
 
     private final StringRedisTemplate redis;
     private final JobLimits limits;
@@ -49,9 +48,10 @@ public class FunctionStore {
     public Deployment deploy(String name, String code) {
         List<?> reply = redis.execute(DEPLOY, List.of(), name, code, JobStore.sha256(code), UUID.randomUUID().toString(),
                 String.valueOf(limits.queueCapacity()), String.valueOf(limits.maxVersions()),
-                String.valueOf(BUILD_TIMEOUT_SECONDS));
+                String.valueOf(BUILD_TIMEOUT_SECONDS), String.valueOf(limits.refuseAtPercent()));
         switch ((String) reply.getFirst()) {
             case "FULL" -> throw new QueueFullException();
+            case "STORAGE_FULL" -> throw new StorageFullException();
             case "LIMIT" -> throw new InvalidJobException(
                     "The limit of " + limits.maxVersions() + " function versions is reached. Delete a function first.");
             default -> {
