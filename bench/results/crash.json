@@ -1,0 +1,386 @@
+{
+ "env": {
+  "date": "2026-12-24T17:11:38.330Z",
+  "commit": "f96f8f9",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 15
+ },
+ "accepted": 180,
+ "recorded": {
+  "COMPLETED": 180,
+  "COMPILE_ERROR": 0,
+  "RUNTIME_ERROR": 0,
+  "TIMEOUT": 0,
+  "OUT_OF_MEMORY": 0,
+  "OUTPUT_LIMIT": 0,
+  "CANCELLED": 0,
+  "ABANDONED": 0
+ },
+ "rows": [
+  {
+   "trial": 1,
+   "accepted": 9,
+   "waitingAtKill": 5,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "quick",
+    "quick"
+   ],
+   "sandboxesRunningAfterKill": 2,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9012,
+   "interruptedAllDoneMs": 13586,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 2,
+   "accepted": 9,
+   "waitingAtKill": 4,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "quick",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9660,
+   "interruptedAllDoneMs": 13867,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 3,
+   "accepted": 9,
+   "waitingAtKill": 3,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "compiling",
+    "running",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9200,
+   "interruptedAllDoneMs": 13925,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 4,
+   "accepted": 9,
+   "waitingAtKill": 2,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "compiling",
+    "running",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8659,
+   "interruptedAllDoneMs": 13310,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 5,
+   "accepted": 9,
+   "waitingAtKill": 2,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "compiling",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8027,
+   "interruptedAllDoneMs": 13065,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 6,
+   "accepted": 9,
+   "waitingAtKill": 2,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "compiling",
+    "running",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8115,
+   "interruptedAllDoneMs": 12582,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 7,
+   "accepted": 9,
+   "waitingAtKill": 1,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "compiling",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8558,
+   "interruptedAllDoneMs": 13503,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 8,
+   "accepted": 9,
+   "waitingAtKill": 0,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "running",
+    "compiling"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 10044,
+   "interruptedAllDoneMs": 14243,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 9,
+   "accepted": 9,
+   "waitingAtKill": 1,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "compiling",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8981,
+   "interruptedAllDoneMs": 13100,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 10,
+   "accepted": 9,
+   "waitingAtKill": 5,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "quick",
+    "compiling",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9477,
+   "interruptedAllDoneMs": 13791,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 11,
+   "accepted": 9,
+   "waitingAtKill": 5,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "quick",
+    "running",
+    "quick"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9200,
+   "interruptedAllDoneMs": 13853,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 12,
+   "accepted": 9,
+   "waitingAtKill": 5,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "quick",
+    "quick",
+    "quick",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 1,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8591,
+   "interruptedAllDoneMs": 12986,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 13,
+   "accepted": 9,
+   "waitingAtKill": 3,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "quick",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 2,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9120,
+   "interruptedAllDoneMs": 13964,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 14,
+   "accepted": 9,
+   "waitingAtKill": 4,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "running",
+    "quick"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9065,
+   "interruptedAllDoneMs": 13134,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 15,
+   "accepted": 9,
+   "waitingAtKill": 2,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "compiling",
+    "running",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8791,
+   "interruptedAllDoneMs": 12833,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 16,
+   "accepted": 9,
+   "waitingAtKill": 1,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "running",
+    "quick"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 8856,
+   "interruptedAllDoneMs": 13710,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 17,
+   "accepted": 9,
+   "waitingAtKill": 2,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "compiling",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9815,
+   "interruptedAllDoneMs": 14098,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 18,
+   "accepted": 9,
+   "waitingAtKill": 1,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "compiling",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9911,
+   "interruptedAllDoneMs": 14212,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 19,
+   "accepted": 9,
+   "waitingAtKill": 3,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "running",
+    "running",
+    "quick"
+   ],
+   "sandboxesRunningAfterKill": 3,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 7761,
+   "interruptedAllDoneMs": 12465,
+   "sandboxesLeft": 0
+  },
+  {
+   "trial": 20,
+   "accepted": 9,
+   "waitingAtKill": 5,
+   "runningAtKill": 4,
+   "kindsRunningAtKill": [
+    "running",
+    "quick",
+    "running",
+    "running"
+   ],
+   "sandboxesRunningAfterKill": 4,
+   "lost": 0,
+   "startedMoreThanOnce": 4,
+   "firstRestartMs": 9401,
+   "interruptedAllDoneMs": 13506,
+   "sandboxesLeft": 0
+  }
+ ]
+}
