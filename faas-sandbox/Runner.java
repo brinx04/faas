@@ -2,6 +2,7 @@ import java.io.File;
 import java.io.StringWriter;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -15,16 +16,26 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * Compiles the source on stdin and runs its Main class. This shares a JVM with user
- * code, so nothing it reports is trusted: the worker relies on the container's exit
- * code and its own clock. A job that fakes an exit code only mislabels itself.
+ * Compiles the source on stdin and runs its Main class.
+ *
+ * <p>The first two bytes on stdout tell the worker how far it has got: STARTED, then
+ * COMPILED or REJECTED. Both are sent before any user code runs, so user code cannot fake
+ * them. After COMPILED this shares a JVM with user code, so nothing more it says is trusted:
+ * the worker relies on the container's exit code and its own clock.
  */
 public final class Runner {
 
-    /** Must match Sandbox.COMPILE_ERROR in the worker. */
-    private static final int COMPILE_ERROR = 120;
+    /** These must match the constants in the worker's Sandbox class. */
+    private static final int STARTED = 'S';
+    private static final int COMPILED = 'C';
+    private static final int REJECTED = 'R';
+
+    /** A compiler message repeats the faulty line, which can be as long as the whole source. */
+    private static final int MAX_LINE = 300;
+    private static final int MAX_MESSAGES = 16_000;
 
     public static void main(String[] args) throws Throwable {
+        tell(STARTED);
         String source = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
         Path classes = Files.createTempDirectory("classes");
 
@@ -39,25 +50,27 @@ public final class Runner {
         boolean compiled = compiler.getTask(messages, null, null,
                 List.of("-proc:none", "-d", classes.toString()), null, List.of(file)).call();
         if (!compiled) {
-            System.err.print(messages);
-            System.exit(COMPILE_ERROR);
+            reject(shorten(messages.toString()));
         }
         if (!new File(classes.toFile(), "Main.class").exists()) {
-            System.err.println("The code must define a class named Main, outside any package.");
-            System.exit(COMPILE_ERROR);
+            reject("The code must define a class named Main, outside any package.\n");
         }
 
         URLClassLoader loader = new URLClassLoader(new URL[] {classes.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
         Thread.currentThread().setContextClassLoader(loader);
         Method main;
         try {
+            // Does not initialise the class, so no user code runs yet.
             main = loader.loadClass("Main").getMethod("main", String[].class);
             main.setAccessible(true);
         } catch (NoSuchMethodException e) {
-            System.err.println("Main must have a method: public static void main(String[] args)");
-            System.exit(COMPILE_ERROR);
+            reject("Main must have a method: public static void main(String[] args)\n");
             return;
         }
+        if (!Modifier.isStatic(main.getModifiers())) {
+            reject("The main method must be static.\n");
+        }
+        tell(COMPILED);
         try {
             main.invoke(null, (Object) new String[0]);
         } catch (InvocationTargetException e) {
@@ -65,5 +78,28 @@ public final class Runner {
             System.exit(1);
         }
         // Returning lets the JVM wait for any threads the program started, as `java Main` would.
+    }
+
+    private static void tell(int stage) {
+        System.out.write(stage);
+        System.out.flush();
+    }
+
+    private static void reject(String reason) {
+        System.err.print(reason);
+        System.err.flush();
+        tell(REJECTED);
+        System.exit(1);
+    }
+
+    private static String shorten(String messages) {
+        StringBuilder text = new StringBuilder();
+        for (String line : messages.lines().toList()) {
+            if (text.length() > MAX_MESSAGES) {
+                return text.append("(more messages left out)\n").toString();
+            }
+            text.append(line.length() > MAX_LINE ? line.substring(0, MAX_LINE) + " ..." : line).append('\n');
+        }
+        return text.toString();
     }
 }

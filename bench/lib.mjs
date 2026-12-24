@@ -1,5 +1,5 @@
 // Shared helpers for the benchmark scripts. Needs Node 20+, git and Docker.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import os from "node:os";
 import { promisify } from "node:util";
 
@@ -27,6 +27,16 @@ export async function startLegacy(name, port, flags = []) {
   const server = legacyClient(`http://127.0.0.1:${port}`);
   await server.ready();
   return { ...server, name, stop: () => docker("rm", "-f", name) };
+}
+
+/** Starts the built jar from this checkout as an ordinary process, as the README does. */
+export async function startCurrent(port) {
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  const child = spawn("java", ["-jar", `${root}/faas-platform/target/faas-0.0.1-SNAPSHOT.jar`,
+    `--server.port=${port}`], { stdio: "ignore" });
+  const server = legacyClient(`http://127.0.0.1:${port}`);
+  await server.ready();
+  return { ...server, stop: () => new Promise((done) => { child.on("exit", done); child.kill(); }) };
 }
 
 /** The operations the benchmarks need, so another version can supply its own client. */
@@ -62,6 +72,7 @@ export function legacyClient(base) {
           await sleep(25 * attempt);
         }
       }
+      if (res.status === 429) return null;
       if (!res.ok) throw new Error(`submit: HTTP ${res.status}`);
       return (await res.json()).id;
     },
@@ -77,16 +88,19 @@ export function legacyClient(base) {
   };
 }
 
+export const currentCommit = () =>
+  execFileSync("git", ["describe", "--always", "--dirty"], { encoding: "utf8" }).trim();
+
 export const percentile = (values, p) => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return Math.round(sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)]);
 };
 
-export async function environment() {
+export async function environment(commit = BASELINE_COMMIT.slice(0, 7)) {
   return {
     date: new Date().toISOString(),
-    commit: BASELINE_COMMIT.slice(0, 7),
+    commit,
     cpu: os.cpus()[0].model.trim(),
     logicalCpus: os.cpus().length,
     hostMemoryGb: +(os.totalmem() / 2 ** 30).toFixed(1),
