@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -118,9 +119,41 @@ class JobIsolationTests {
     @Test
     void containersAreRemovedHoweverEarlyTheLimitPasses() throws Exception {
         for (int i = 0; i < 12; i++) {
+            // The real worker removes the containers of workers that do not report.
+            store.reportWorker("worker-test", 1, 1);
             sandbox.run(program("while (true) {}"), Duration.ofMillis(1), "worker-test");
         }
+        store.reportWorker("worker-test", 1, null);
         assertThat(SandboxContainers.existing()).isEmpty();
+    }
+
+    @Test
+    void runningSandboxOfADeadWorkerIsRemovedAndALiveOnesIsKept() throws Exception {
+        // The application under test sweeps too, so it must see this worker as alive.
+        store.reportWorker("worker-alive", 1, 1);
+        String dead = SandboxContainers.startEndless("worker-dead");
+        String alive = SandboxContainers.startEndless("worker-alive");
+        try {
+            sandbox.removeOrphans("worker-me", Set.of("worker-me", "worker-alive"));
+            assertThat(SandboxContainers.isRunning(dead)).isFalse();
+            assertThat(SandboxContainers.isRunning(alive)).isTrue();
+        } finally {
+            store.reportWorker("worker-alive", 1, null);
+            sandbox.removeOrphans("worker-me", Set.of("worker-me"));
+        }
+        assertThat(SandboxContainers.existing()).isEmpty();
+    }
+
+    @Test
+    void cancellingARunningJobStopsItsContainer() throws Exception {
+        String id = submit(program("while (true) {}"), 60);
+        for (int i = 0; i < 200 && (store.find(id).orElseThrow().status() != JobStatus.RUNNING
+                || SandboxContainers.names().isEmpty()); i++) {
+            Thread.sleep(50);
+        }
+        assertThat(store.cancel(id)).contains(JobStatus.CANCELLED);
+        assertThat(SandboxContainers.existing()).isEmpty();
+        assertThat(store.find(id).orElseThrow().status()).isEqualTo(JobStatus.CANCELLED);
     }
 
     @Test
