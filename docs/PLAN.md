@@ -3,8 +3,8 @@
 Living document: update the status list whenever a step lands, so a new session can continue from here.
 
 ## Status
-- [ ] 1. `main`, build fix, benchmark scripts and baseline (branch `fix/build-and-baseline`)
-- [ ] 2. CI and dependency upgrades
+- [ ] 1. `main`, build fix, benchmark scripts and baseline: done locally on `fix/build-and-baseline`, not pushed (needs a GitHub login)
+- [ ] 2. CI and dependency upgrades: done locally on `ci/checks-and-upgrades`; the workflow has not run on GitHub yet
 - [ ] 3. Isolation and attack table
 - [ ] 4. Redis state and recovery
 - [ ] 5. API, then frontend
@@ -27,10 +27,11 @@ Audited 24 Dec 2026 at commit `68345ba`, in capped Linux containers (Java 21) on
 - **B1-B3, C1-C4 confirmed.** B1 and C4 are from reading the code. For C3, the README differs from `report.md` only by a final newline.
 
 ## What the review missed
-- **Spring Boot 4.0 support ends 31 Dec 2026.** Move to 4.2.1. OSV lists 98 advisory matches across the packaged jars I checked (not triaged), and `npm audit` reports 18 (2 critical).
+- **Spring Boot 4.0 support ends 31 Dec 2026.** Move to 4.2.1. OSV lists 98 advisory matches across the packaged jars I checked (not triaged), and `npm audit` reports 18 (2 critical). After the upgrades, a scan of the full Maven dependency list went from 101 to 0 and `npm audit` to 0 (24 December 2026).
 - **User exceptions are hidden:** the job reports `InvocationTargetException`, not the user's message. Missing `count` or non-text `code` gives a 500.
 - **No login, and the server listens on all interfaces** (read), so others on your network could run code. Other websites can't: CORS returned 403.
 - **Frontend (read):** `jobs.css` is never imported, two components are unused, and polling ignores errors.
+- **`mvnw` was not executable** in Git, so `./mvnw` failed on Linux.
 - **Secrets:** a pattern scan of all local history found none.
 
 ## Design I recommend
