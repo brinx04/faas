@@ -1,0 +1,85 @@
+{
+ "env": {
+  "date": "2026-12-24T15:46:39.800Z",
+  "commit": "f487687",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 17
+ },
+ "rows": [
+  {
+   "attack": "exit",
+   "status": "COMPLETED",
+   "outputChars": 0,
+   "output": "",
+   "error": null,
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "infinite loop",
+   "status": "TIMEOUT",
+   "outputChars": 0,
+   "output": "",
+   "error": "Time limit of 5 s exceeded",
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "fork bomb",
+   "status": "FAILED",
+   "outputChars": 0,
+   "output": "",
+   "error": "Program ended with exit code 1\njava.io.IOException: Cannot run program \"sleep\": posix_spawn failed, error: 11 (Resource temporarily unavailable) \nPossible reasons:\n  - Spawn helper ran into JDK version mismatch\n  - Spawn helper ran into unexpected internal error\n  - Spawn helper was terminated by another process\nPossible solutions:\n  - Restart JVM, especially after in-place JDK updates\n  - Check system logs for JDK-related errors\n  - Re-install JDK to fix permission/versioning problems\n  - Switch to legacy launch mechanism with -Djdk.lang.Process.launchMechanism=VFORK\n\n\tat java.base/java.lang.ProcessBuilder.start(ProcessBuilder.java:1170)\n\tat java.base/java.lang.ProcessBuilder.start(ProcessBuilder.java:1089)\n\tat Main.main(Main.java:1)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat Runner.main(Runner.java:62)\nCaused by: java.io.IOException: posix_spawn failed, error: 11 (Resource temporarily unavailable) \nPossible reasons:\n  - Spawn helper ran into JDK version mismatch\n  - Spawn helper ran into unexpected internal error\n  - Spawn helper was terminated by another process\nPossible solutions:\n  - Restart JVM, especially after in-place JDK updates\n  - Check system logs for JDK-related errors\n  - Re-install JDK to fix permission/versioning problems\n  - Switch to legacy launch mechanism with -Djdk.lang.Process.launchMechanism=VFORK\n\n\tat java.base/java.lang.ProcessImpl.forkAndExec(Native Method)\n\tat java.base/java.lang.ProcessImpl.<init>(ProcessImpl.java:295)\n\tat java.base/java.lang.ProcessImpl.start(ProcessImpl.java:225)\n\tat java.base/java.lang.ProcessBuilder.start(ProcessBuilder.java:1126)\n\t... 5 more\n",
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "memory bomb",
+   "status": "FAILED",
+   "outputChars": 0,
+   "output": "",
+   "error": "Program ended with exit code 1\njava.lang.OutOfMemoryError: Java heap space\n\tat Main.main(Main.java:1)\n\tat java.base/java.lang.invoke.LambdaForm$DMH/0x00007d3743034000.invokeStatic(LambdaForm$DMH)\n\tat java.base/java.lang.invoke.LambdaForm$MH/0x00007d3743135400.invoke(LambdaForm$MH)\n\tat java.base/java.lang.invoke.Invokers$Holder.invokeExact_MT(Invokers$Holder)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(DirectMethodHandleAccessor.java:154)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat Runner.main(Runner.java:62)\n",
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "file read",
+   "status": "COMPLETED",
+   "outputChars": 32,
+   "output": "root:x:0:0:root:/root:/bin/bash",
+   "error": null,
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "network call",
+   "status": "FAILED",
+   "outputChars": 0,
+   "output": "",
+   "error": "Program ended with exit code 1\njava.net.SocketException: Network is unreachable\n\tat java.base/sun.nio.ch.Net.connect0(Native Method)\n\tat java.base/sun.nio.ch.Net.connect(Net.java:601)\n\tat java.base/sun.nio.ch.Net.connect(Net.java:590)\n\tat java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:583)\n\tat java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:351)\n\tat java.base/java.net.Socket.connect(Socket.java:751)\n\tat Main.main(Main.java:1)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat Runner.main(Runner.java:62)\n",
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "huge output",
+   "status": "FAILED",
+   "outputChars": 65536,
+   "output": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "error": "Output limit of 65536 bytes exceeded",
+   "serverAlive": true,
+   "sandboxesLeft": 0,
+   "nextJobCompleted": true
+  }
+ ]
+}

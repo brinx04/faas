@@ -66,3 +66,22 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 - An earlier crash run with four trials in parallel stopped with an error I did not capture, so its data was discarded. The 20 trials above are one complete run.
 - Early load runs also aborted, once on a refused connection and once on `/jobs` returning 500. The script now retries refused connections (0 in the run above) and records broken listings.
+
+## Isolated jobs: attacks again
+
+- **Commit:** `f487687`, 2026-12-24, same machine, one run
+- **How:** `node bench/attacks.mjs http://127.0.0.1:18300`. All seven ran one after another on the same server, with an ordinary job after each.
+
+| Attack | Status | What stopped it | Server alive | Next job worked | Sandboxes left running |
+|---|---|---|---|---|---|
+| exit | COMPLETED | Container: only the job's own JVM ended | yes | yes | 0 |
+| infinite loop | TIMEOUT | Worker clock: container removed at the limit | yes | yes | 0 |
+| fork bomb | FAILED | Limit of 64 processes | yes | yes | 0 |
+| memory bomb | FAILED | The job's own 128 MB heap, inside a 256 MB container | yes | yes | 0 |
+| file read | COMPLETED | Read the throwaway container's own `/etc/passwd`; the server's files are not there | yes | yes | 0 |
+| network call | FAILED | No network in the container | yes | yes | 0 |
+| huge output | FAILED | Output cap; container removed | yes | yes | 0 |
+
+A job that calls `System.exit(0)` counts as COMPLETED, because that is a normal way for a program to end. `JobIsolationTests` checks separately that a job cannot see the server's files, user or environment.
+
+Speed and correctness at 1 to 1,000 concurrent jobs have not been measured for this version yet; that is step 6.
