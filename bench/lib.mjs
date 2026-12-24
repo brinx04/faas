@@ -13,8 +13,28 @@ export const docker = async (...args) => (await promisify(execFile)("docker", ar
 export const program = (body) =>
   `public class Main { public static void main(String[] args) throws Exception { ${body} } }`;
 
+const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
+
+/** The fixed isolated version, before Redis. */
+export const ISOLATED_COMMIT = "ef107bb";
+
+export function buildIsolated() {
+  const root = git("rev-parse", "--show-toplevel").toString().trim();
+  execFileSync("docker", ["build", "-q", "-t", "faas-isolated", "-"], { input: git("-C", root, "archive", "--format=tar",
+    "--add-file=bench/isolated/Dockerfile", ISOLATED_COMMIT) });
+  execFileSync("docker", ["build", "-q", "-t", "faas-sandbox-isolated", "-"],
+    { input: git("-C", root, "archive", "--format=tar", `${ISOLATED_COMMIT}:faas-sandbox`) });
+}
+
+export async function startIsolated(name, port) {
+  await docker("run", "-d", "--name", name, "-p", `127.0.0.1:${port}:8080`,
+    "-v", "/var/run/docker.sock:/var/run/docker.sock", "faas-isolated");
+  const server = legacyClient(`http://127.0.0.1:${port}`);
+  await server.ready();
+  return { ...server, stop: () => docker("rm", "-f", name) };
+}
+
 export function buildLegacy() {
-  const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
   const root = git("rev-parse", "--show-toplevel").toString().trim();
   const context = git("-C", root, "archive", "--format=tar",
     "--add-file=bench/legacy/Dockerfile", `${BASELINE_COMMIT}:faas-platform`);

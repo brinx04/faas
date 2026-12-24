@@ -1,5 +1,5 @@
 // Restarts or breaks each part of the service while jobs are in progress, and checks
-// what happened to every job.   node bench/recovery.mjs
+// what happened to every job.   node bench/recovery.mjs [part of a scenario name]
 import { startCurrent, compose, docker, sandboxes, program, sleep, environment, currentCommit } from "./lib.mjs";
 
 const server = await startCurrent();
@@ -23,8 +23,10 @@ async function check(jobs) {
   return { accepted: jobs.length, correct: ends.filter((e, i) => e?.status === "COMPLETED" && e.output === `${jobs[i].text}\n`).length,
     startedMoreThanOnce: ends.filter((e) => e?.attempts > 1).length, allEndedMs };
 }
+const only = process.argv[2]; // part of a scenario name, to run just that one
 const results = {};
 const scenario = async (name, body) => {
+  if (only && !name.includes(only)) return;
   results[name] = await body();
   console.error(name, JSON.stringify(results[name]));
   await server.ready();
@@ -64,23 +66,26 @@ try {
   });
 
   await scenario("worker frozen for 25 s while another takes over", async () => {
+    await compose("up", "--detach", "--no-recreate", "--scale", "worker=2", "worker");
+    await until(async () => (await server.metrics()).workers.length === 2);
     const job = { text: "frozen", id: await server.submit(program(`Thread.sleep(3000); System.out.println("frozen");`), 10) };
     await until(async () => (await get(job.id))?.status === "RUNNING");
     const first = (await get(job.id)).workerId;
+    let frozen;
+    for (const id of (await container("worker")).split("\n")) if ((await docker("logs", id)).includes(first)) frozen = id;
     await sleep(1000);
-    await docker("pause", worker);
-    await compose("up", "--detach", "--no-recreate", "--scale", "worker=2", "worker").catch(() => {});
+    await docker("pause", frozen);
     await sleep(25_000);
     const during = await get(job.id);
     const recordedBefore = (await server.metrics()).finished.COMPLETED;
-    await docker("unpause", worker);
+    await docker("unpause", frozen);
     await sleep(5000);
     const after = await get(job.id);
-    const log = await compose("logs", "worker");
-    const result = { ...await check([job]), takenByAnotherWorker: during.workerId !== first,
+    const log = await docker("logs", "--since", "10s", frozen);
+    const result = { ...await check([job]), finishedByTheOtherWorker: during.status === "COMPLETED" && during.workerId !== first,
       resultUnchangedByLateWorker: JSON.stringify(during) === JSON.stringify(after),
-      recordedMoreAfterThaw: (await server.metrics()).finished.COMPLETED - recordedBefore,
-      lateWorkerLogged: /Stopped job|Discarded a late result/.test(log) };
+      recordedAgainAfterThaw: (await server.metrics()).finished.COMPLETED - recordedBefore,
+      lateWorkerSaid: log.split("\n").filter((l) => /Stopped job|Discarded a late result/.test(l)).map((l) => l.replace(/.* : /, "").trim()) };
     await compose("up", "--detach", "--no-recreate", "--scale", "worker=1", "worker");
     return result;
   });
