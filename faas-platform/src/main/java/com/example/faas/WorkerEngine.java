@@ -1,82 +1,77 @@
 package com.example.faas;
 
-import jakarta.annotation.PostConstruct;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.io.*;
-import java.time.Instant;
-import java.util.concurrent.*;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 @Component
 public class WorkerEngine {
 
+    private static final Logger log = LoggerFactory.getLogger(WorkerEngine.class);
     private static final int WORKERS = 4;
+
     private final ExecutorService pool = Executors.newFixedThreadPool(WORKERS);
-
     private final JobService jobService;
+    private final Sandbox sandbox;
 
-    public WorkerEngine(JobService jobService) {
+    public WorkerEngine(JobService jobService, Sandbox sandbox) {
         this.jobService = jobService;
+        this.sandbox = sandbox;
     }
 
     @PostConstruct
-    public void start() {
-        for (int i = 0; i < WORKERS; i++) {
-            int workerId = i + 1;
+    void start() {
+        for (int i = 1; i <= WORKERS; i++) {
+            int workerId = i;
             pool.submit(() -> loop(workerId));
         }
     }
 
+    @PreDestroy
+    void stop() {
+        pool.shutdownNow();
+    }
+
     private void loop(int workerId) {
-        while (true) {
+        while (!Thread.currentThread().isInterrupted()) {
             try {
-                Job job = jobService.takeJob();
-                execute(job, workerId);
-            } catch (Exception e) {
-                e.printStackTrace();
+                execute(jobService.takeJob(), workerId);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                log.error("Worker {} could not process a job", workerId, e);
             }
         }
     }
 
     private void execute(Job job, int workerId) {
         job.setWorkerId(workerId);
-        job.setStatus(JobStatus.RUNNING);
         job.setStartedAt(Instant.now());
+        job.setStatus(JobStatus.RUNNING);
         jobService.update(job);
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        PrintStream originalOut = System.out;
-        PrintStream originalErr = System.err;
-
-        try (PrintStream ps = new PrintStream(out)) {
-            System.setOut(ps);
-            System.setErr(ps);
-
-            ExecutorService exec = Executors.newSingleThreadExecutor();
-            Future<?> future = exec.submit(() -> JavaExecutor.run(job.getCode()));
-
-            try {
-                future.get(job.getTimeoutSeconds(), TimeUnit.SECONDS);
-                job.setStatus(JobStatus.COMPLETED);
-            } catch (TimeoutException e) {
-                future.cancel(true);
-                job.setStatus(JobStatus.TIMEOUT);
-            } finally {
-                exec.shutdownNow();
-            }
-
-        } catch (Exception e) {
-            job.setStatus(JobStatus.FAILED);
-            job.setError(e.toString());
-        } finally {
-            System.setOut(originalOut);
-            System.setErr(originalErr);
-            job.setFinishedAt(Instant.now());
-            job.setExecutionTimeMs(
-                    job.getFinishedAt().toEpochMilli() - job.getStartedAt().toEpochMilli()
-            );
-            job.setOutput(out.toString());
-            jobService.update(job);
+        SandboxResult result;
+        try {
+            result = sandbox.run(job.getCode(), Duration.ofSeconds(job.getTimeoutSeconds()));
+        } catch (SandboxException e) {
+            log.error("Sandbox failure for job {}", job.getId(), e);
+            result = new SandboxResult(JobStatus.FAILED, "", "The sandbox could not run this job");
         }
+
+        job.setOutput(result.output());
+        job.setError(result.error());
+        job.setFinishedAt(Instant.now());
+        job.setExecutionTimeMs(Duration.between(job.getStartedAt(), job.getFinishedAt()).toMillis());
+        // Last, so that nobody sees a finished job without its result.
+        job.setStatus(result.status());
+        jobService.update(job);
     }
 }
