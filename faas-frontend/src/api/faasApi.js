@@ -1,8 +1,14 @@
 // Same origin: Vite's proxy in development and nginx in Compose pass /api to the server.
 const API = "/api/v1";
 
-async function request(path, options) {
-  const res = await fetch(API + path, options);
+// Kept only for this browser tab. The key is never put in a URL.
+const KEY = "faas-api-key";
+export const getKey = () => sessionStorage.getItem(KEY) ?? "";
+export const setKey = (key) => sessionStorage.setItem(KEY, key.trim());
+
+async function request(path, options = {}) {
+  const headers = { ...options.headers, Authorization: `Bearer ${getKey()}` };
+  const res = await fetch(API + path, { ...options, headers });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Request failed (HTTP ${res.status})`);
   return body;
