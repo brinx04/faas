@@ -13,7 +13,8 @@ export const docker = async (...args) => (await promisify(execFile)("docker", ar
 export const program = (body) =>
   `public class Main { public static void main(String[] args) throws Exception { ${body} } }`;
 
-const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
+// autocrlf off: `git archive` would otherwise write Windows line endings into Linux scripts.
+const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", ...a], { maxBuffer: 1 << 28 });
 
 /** The fixed isolated version, before Redis. */
 export const ISOLATED_COMMIT = "ef107bb";

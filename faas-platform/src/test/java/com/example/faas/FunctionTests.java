@@ -109,7 +109,7 @@ class FunctionTests {
 
     @Test
     void buildNeverRunsTheCode() throws Exception {
-        JsonNode version = deploy("static-loop", "public class Main { static { while (true) {} } "
+        JsonNode version = deploy("static-loop", "public class Main { static boolean on = true; static { while (on) {} } "
                 + "public static String handle(String input) { return input; } }");
         assertThat(version.get("status").asString()).isEqualTo("READY");
         assertThat(call("static-loop", "1").get("status").asString()).isEqualTo("TIMEOUT");
