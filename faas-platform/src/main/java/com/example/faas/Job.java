@@ -12,7 +12,7 @@ public class Job {
 
     private String id = UUID.randomUUID().toString();
     private String code;
-    private JobStatus status = JobStatus.PENDING;
+    private volatile JobStatus status = JobStatus.PENDING;
 
     private Integer workerId;
     private Instant startedAt;
