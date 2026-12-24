@@ -5,8 +5,8 @@ Living document: update the status list whenever a step lands, so a new session 
 ## Status
 - [ ] 1. `main`, build fix, benchmark scripts and baseline: done locally on `fix/build-and-baseline`, not pushed (needs a GitHub login)
 - [ ] 2. CI and dependency upgrades: done locally on `ci/checks-and-upgrades`; the workflow has not run on GitHub yet
-- [ ] 3. Isolation and attack table
-- [ ] 4. Redis state and recovery
+- [ ] 3. Isolation and attack table: done locally on `feat/sandbox`, stacked on step 2. Eight of the ten isolation tests were seen failing on the old code and the exit test killed the test process; the fork-bomb test was not run there
+- [ ] 4. Redis state and recovery. Also: split the API from the workers, and remove stopped sandboxes left by a dead worker
 - [ ] 5. API, then frontend
 - [ ] 6. Load tests and tuning
 - [ ] 7. README, INTERVIEW.md, resume bullets
