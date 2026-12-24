@@ -1,6 +1,6 @@
 # Gap audit
 
-First checked on 24 December 2026 against `c86f62e`, the first commit on `main` with isolated jobs. Updated the same day for the fault fixes and the Redis version.
+First checked on 24 December 2026 against `cb569d4`, the first commit on `main` with isolated jobs. Updated the same day for the fault fixes and the Redis version.
 
 - **Proven:** a repeatable test or a saved result shows it.
 - **Built, unproven:** the code exists, but nothing repeatable covers it, or it was only tried once.
@@ -87,4 +87,5 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 | Fresh clone runs from the README | Built, unproven | Steps are in the README; not tried on a fresh clone |
 | Job retention and storage limits | Proven | `StorageTests` (Redis limited to 20 MB) and `TrimmingTests` |
 | Sandbox image pinned and scanned | Missing | The base image uses a moving tag, and CI scans only Maven and npm packages |
-| INTERVIEW.md, threat model, demo, resume bullets | Missing | |
+| Threat model | Proven | [Threat model](THREAT_MODEL.md) |
+| Demo | Missing | |
