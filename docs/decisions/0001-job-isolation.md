@@ -31,6 +31,6 @@ One new container per job, never reused. gVisor can be switched on with `faas.sa
 Whatever starts containers can control the host, so access to the socket is close to root. A filtering proxy does not change that while it allows creating containers. Here the service builds the whole `docker run` command itself and takes nothing from the request except the source code. Today the API and the workers are still one process; step 4 separates them so that the API has no Docker access.
 
 ## Trade-offs and known limits
-- Starting a container for each job is much slower than running it in the server. Step 6 looks at containers started in advance, still used only once.
+- Starting a container for each job is much slower than running it in the server. Containers started in advance, still used only once, could reduce this; that has not been measured.
 - Containers share the host's kernel, so a kernel bug could let a job out. Use a dedicated host, and gVisor, for people you do not trust.
-- If the server dies, the job's stopped container stays until it is removed by hand. Step 4 adds the clean-up.
+- If a worker dies, its containers stay until another worker, or its own restart, removes them. See [decision 2](0002-queue-and-recovery.md).

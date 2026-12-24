@@ -2,7 +2,7 @@
 
 Submit a Java program over HTTP; it is compiled and run in its own throwaway Docker container, with limits on time, memory, processes, network and output.
 
-> **Work in progress.** [docs/GAPS.md](docs/GAPS.md) lists what is proven and what is not, and [docs/RESULTS.md](docs/RESULTS.md) has the measurements.
+Measurements are in [docs/RESULTS.md](docs/RESULTS.md), and what is still untested is under [Known limits](#known-limits).
 
 ## Run it
 
@@ -50,7 +50,6 @@ Everything except `/api/v1/health` needs a key. Each key belongs to a name, and 
 | `POST /api/v1/jobs/{id}/cancel` | Cancel a waiting or running job |
 | `GET /api/v1/jobs/abandoned` | Jobs given up after three attempts |
 | `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers and storage, and whether the service is up |
-
 | `POST /api/v1/functions` | Deploy a function: `name` and `code`. It is compiled once |
 | `POST /api/v1/functions/{name}/invoke` | Call it with JSON and get JSON back. Optional `?version=` and `?timeoutSeconds=` |
 | `GET /api/v1/functions`, `GET /api/v1/functions/{name}/versions` | List functions, or one function's versions and build errors |
@@ -76,6 +75,15 @@ Each call runs in its own new sandbox, but skips compiling. See [decision 3](doc
 - `timeoutSeconds` covers only the program itself; starting the container and compiling have their own limits
 
 The reasoning and the known weaknesses are in [docs/decisions/0001-job-isolation.md](docs/decisions/0001-job-isolation.md).
+
+## Known limits
+
+- **One caller can delay another.** A single key can hold every worker slot. In the attack tests this made another caller's job wait up to 21 seconds.
+- **It is a single-machine setup.** There is one Redis, and losing its disk loses the jobs. A power cut has not been tested.
+- **Speed is only roughly known.** The comparison in the results is one short run per row, and the reason the Redis version was slower has not been measured. No steady arrival rate or run of 1,000 correct jobs has been measured either.
+- **gVisor is untested.** A setting for it exists, but it has never been run.
+- **Container images are not scanned.** CI scans the Maven and npm packages only, and the base images use moving tags.
+- **The web page has no automated tests.**
 
 ## Before you expose it
 
