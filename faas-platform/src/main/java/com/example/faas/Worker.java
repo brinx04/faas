@@ -29,6 +29,8 @@ import com.example.faas.JobStore.Claim;
 import com.example.faas.Sandbox.Task;
 import com.example.faas.SandboxResult.Timings;
 
+import io.lettuce.core.RedisCommandExecutionException;
+
 /** Takes jobs from Redis, runs them in sandboxes and records what happened. */
 @Component
 @ConditionalOnBooleanProperty(name = "faas.worker.enabled", matchIfMissing = true)
@@ -37,6 +39,8 @@ public class Worker implements MessageListener, SmartLifecycle {
     private static final Logger log = LoggerFactory.getLogger(Worker.class);
     /** Used if a wake-up message was missed. */
     private static final Duration LOOK_ANYWAY = Duration.ofMillis(500);
+    /** One a second. Long enough for a restarted Redis to load its data, which it also reports as a refusal. */
+    private static final int MAX_REFUSALS = 60;
     private static final Timings NOT_RUN = new Timings(null, null, null, null);
 
     /** New for each process, so that a restarted worker is never mistaken for the one that died. */
@@ -202,9 +206,12 @@ public class Worker implements MessageListener, SmartLifecycle {
         return classes;
     }
 
-    /** Keeps trying while Redis is away: the result is worth more than this slot. */
+    /**
+     * Keeps trying while Redis is away: the result is worth more than this slot. If Redis is there but keeps
+     * refusing this result, it gives up, and the job runs again until its attempts are used up.
+     */
     private void record(Claim claim, SandboxResult result) throws InterruptedException {
-        while (true) {
+        for (int refusals = 0; ; ) {
             try {
                 if (!store.finish(claim, result)) {
                     log.info("Discarded a late result for job {}, attempt {}", claim.jobId(), claim.attempt());
@@ -215,7 +222,11 @@ public class Worker implements MessageListener, SmartLifecycle {
                     log.warn("Lost the result of job {}; it will run again", claim.jobId());
                     return;
                 }
-                log.warn("Redis is unavailable, so the result of job {} is waiting", claim.jobId());
+                if (e.getMostSpecificCause() instanceof RedisCommandExecutionException && ++refusals == MAX_REFUSALS) {
+                    log.error("Gave up saving the result of job {}", claim.jobId(), e);
+                    return;
+                }
+                log.warn("The result of job {} is waiting: {}", claim.jobId(), e.getMostSpecificCause().toString());
                 Thread.sleep(1_000);
             }
         }

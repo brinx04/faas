@@ -85,6 +85,6 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 | `main` is the default branch | Proven | Switched on 24 December 2026 |
 | `docker compose up` | Built, unproven | Redis, API and worker were started this way for every run above. The web page has not been checked in a browser |
 | Fresh clone runs from the README | Built, unproven | Steps are in the README; not tried on a fresh clone |
-| Job retention | Built, unproven | Finished jobs expire after 24 hours |
+| Job retention and storage limits | Proven | `StorageTests` (Redis limited to 20 MB) and `TrimmingTests` |
 | Sandbox image pinned and scanned | Missing | The base image uses a moving tag, and CI scans only Maven and npm packages |
 | INTERVIEW.md, threat model, demo, resume bullets | Missing | |
