@@ -11,6 +11,7 @@ export default function App() {
   }
 }`);
   const [count, setCount] = useState(1);
+  const [problem, setProblem] = useState("");
   const [jobs, setJobs] = useState([]);
   const [metrics, setMetrics] = useState({});
 
@@ -22,6 +23,15 @@ export default function App() {
 
     return () => clearInterval(poll);
   }, []);
+
+  const run = async () => {
+    try {
+      await submitBatch(code, count, 3);
+      setProblem("");
+    } catch (e) {
+      setProblem(e.message);
+    }
+  };
 
   return (
     <div className="app">
@@ -47,10 +57,9 @@ export default function App() {
             value={count}
             onChange={(e) => setCount(+e.target.value)}
           />
-          <button onClick={() => submitBatch(code, count, 3)}>
-            Run Batch
-          </button>
+          <button onClick={run}>Run Batch</button>
         </div>
+        {problem && <p role="alert">{problem}</p>}
       </div>
 
       <JobStatus jobs={jobs} />

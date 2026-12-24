@@ -1,5 +1,7 @@
 package com.example.faas;
 
+import java.time.Duration;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -8,6 +10,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param runtime container runtime, for example {@code runsc} for gVisor; empty for Docker's default
  * @param maxOutputBytes most that is kept of stdout, and separately of stderr
+ * @param startLimit how long creating and starting a container may each take; passing it is our fault, not the user's
+ * @param compileLimit how long compiling may take, separate from the program's own time limit
  */
 @ConfigurationProperties("faas.sandbox")
 public record SandboxProperties(
@@ -16,5 +20,7 @@ public record SandboxProperties(
         @DefaultValue("1") String cpus,
         @DefaultValue("256m") String memory,
         @DefaultValue("64") int processes,
-        @DefaultValue("65536") int maxOutputBytes) {
+        @DefaultValue("65536") int maxOutputBytes,
+        @DefaultValue("30s") Duration startLimit,
+        @DefaultValue("20s") Duration compileLimit) {
 }
