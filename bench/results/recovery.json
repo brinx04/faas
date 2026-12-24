@@ -1,0 +1,77 @@
+{
+ "env": {
+  "date": "2026-12-24T17:23:46.249Z",
+  "commit": "a06c01f-dirty",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 3
+ },
+ "results": {
+  "API restarted": {
+   "accepted": 12,
+   "correct": 12,
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 6120
+  },
+  "API killed": {
+   "accepted": 12,
+   "correct": 12,
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 5350
+  },
+  "worker restarted normally": {
+   "accepted": 12,
+   "correct": 12,
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 9996
+  },
+  "Redis restarted normally": {
+   "accepted": 12,
+   "correct": 12,
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 5610
+  },
+  "Redis killed": {
+   "accepted": 12,
+   "correct": 12,
+   "startedMoreThanOnce": 0,
+   "allEndedMs": 5807
+  },
+  "worker killed during an infinite loop, then nothing restarts it for 5 s": {
+   "orphanStillRunningAfter5s": true,
+   "orphanGoneMs": 18739,
+   "finalStatus": "CANCELLED",
+   "sandboxesLeft": 0
+  },
+  "worker frozen for 25 s while another takes over": {
+   "accepted": 1,
+   "correct": 1,
+   "startedMoreThanOnce": 1,
+   "allEndedMs": 4,
+   "finishedByTheOtherWorker": true,
+   "resultUnchangedByLateWorker": true,
+   "recordedAgainAfterThaw": 0,
+   "lateWorkerSaid": [
+    "Discarded a late result for job e5002dc8-1b3a-416b-86a3-fac745a2223e, attempt 1"
+   ]
+  },
+  "job whose worker dies every time": {
+   "status": "ABANDONED",
+   "attempts": 3,
+   "listedAsAbandoned": true,
+   "error": "Given up after 3 attempts, because the worker stopped or could not run it each time"
+  },
+  "1,300 jobs sent at once to a queue of 1,000": {
+   "accepted": 1001,
+   "refusedWith429": 299,
+   "waitingAndRunning": 1000,
+   "slowestHealthCheckMs": 5,
+   "drainedAfterCancelMs": 2037,
+   "acceptsAgain": true
+  }
+ }
+}

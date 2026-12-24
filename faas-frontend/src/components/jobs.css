@@ -33,6 +33,12 @@
   color: var(--warning);
 }
 
-.status.failed {
+.status.compile_error, .status.runtime_error, .status.timeout, .status.out_of_memory,
+.status.output_limit, .status.abandoned {
   color: var(--error);
+}
+
+.jobs pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

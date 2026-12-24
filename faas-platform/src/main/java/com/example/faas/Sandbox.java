@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,34 +36,71 @@ import jakarta.annotation.PreDestroy;
 @Component
 public class Sandbox {
 
-    static final String LABEL = "faas.sandbox";
+    private static final String GROUP_LABEL = "faas.sandbox";
+    /** Names are faas.(worker).(random), so that a listing of names shows whose each one is. */
+    private static final String PREFIX = "faas.";
 
     /** What the runner in the image sends before any user code runs. See Runner.java. */
     private static final int STARTED = 'S';
     private static final int COMPILED = 'C';
     private static final int REJECTED = 'R';
+    private static final int HEAP_FULL = 121;
 
     private static final Logger log = LoggerFactory.getLogger(Sandbox.class);
 
     private final SandboxProperties limits;
     private final ExecutorService cleanUp = Executors.newVirtualThreadPerTaskExecutor();
+    /** Containers this process still looks after, from before they are created until they are removed. */
+    private final Set<String> ours = ConcurrentHashMap.newKeySet();
 
     public Sandbox(SandboxProperties limits) {
         this.limits = limits;
     }
 
-    /** @param limit time for the program itself, not counting the container's start or compiling */
-    public SandboxResult run(String source, Duration limit) {
-        String name = "faas-job-" + UUID.randomUUID();
+    /**
+     * @param limit time for the program itself, not counting the container's start or compiling
+     * @param workerId recorded on the container, so that others can remove it if this worker dies
+     */
+    public SandboxResult run(String source, Duration limit, String workerId) {
+        String name = PREFIX + workerId + "." + UUID.randomUUID();
+        ours.add(name);
+        Attempt attempt = new Attempt(name, source, limit, workerId);
         try {
-            return new Attempt(name, source, limit).run();
+            return attempt.run();
         } catch (IOException e) {
             throw new SandboxException("Could not run the docker command", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SandboxException("Interrupted while running a job", e);
         } finally {
-            cleanUp.submit(() -> remove(name));
+            cleanUp.submit(() -> {
+                attempt.waitUntilCreated();
+                if (remove(name)) {
+                    ours.remove(name);
+                }
+            });
+        }
+    }
+
+    /** Removes containers whose worker is gone, and any of this worker's own that it failed to remove. */
+    public void removeOrphans(String workerId, Set<String> liveWorkers) {
+        String listing;
+        try {
+            Process process = new ProcessBuilder("docker", "ps", "--all", "--no-trunc",
+                    "--filter", "label=" + GROUP_LABEL + "=" + limits.group(),
+                    "--format", "{{.Names}}")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            listing = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new SandboxException("Could not list containers", e);
+        }
+        for (String name : listing.lines().toList()) {
+            String[] parts = name.split("\\.");
+            String owner = parts.length == 3 ? parts[1] : "";
+            boolean inUse = owner.equals(workerId) ? ours.contains(name) : liveWorkers.contains(owner);
+            if (!inUse && remove(name)) {
+                log.info("Removed leftover sandbox {} of {}", name, owner);
+            }
         }
     }
 
@@ -69,21 +108,25 @@ public class Sandbox {
         private final String name;
         private final String source;
         private final Duration limit;
+        private final String workerId;
+        private volatile Process creating;
         private final long[] stageEnds = new long[5];
         private int stages;
         private Capture stdout;
         private Capture stderr;
+        private Integer exitCode;
 
-        Attempt(String name, String source, Duration limit) {
+        Attempt(String name, String source, Duration limit, String workerId) {
             this.name = name;
             this.source = source;
             this.limit = limit;
+            this.workerId = workerId;
         }
 
         SandboxResult run() throws IOException, InterruptedException {
             stageDone();
-            // Creating is a separate step that is always waited for, so that the clean-up
-            // can never run before there is a container to remove.
+            // Creating is a separate step, so that the clean-up can wait for it and never
+            // runs before there is a container to remove.
             create();
             stageDone();
 
@@ -108,15 +151,15 @@ public class Sandbox {
             int compiled = within(limits.compileLimit(), stdout.signals.get(1));
             stageDone();
             if (compiled == NOTHING_YET) {
-                return result(JobStatus.FAILED, "Compiling took longer than " + limits.compileLimit().toSeconds() + " s");
+                return result(JobStatus.COMPILE_ERROR, "Compiling took longer than " + limits.compileLimit().toSeconds() + " s");
             }
             if (compiled == REJECTED) {
                 stderr.finish();
-                return result(JobStatus.FAILED, withStderr("Compilation failed"));
+                return result(JobStatus.COMPILE_ERROR, withStderr("Compilation failed"));
             }
             if (compiled != COMPILED) {
                 if (killedForMemory()) {
-                    return result(JobStatus.FAILED, "Memory limit of " + limits.memory() + " exceeded while compiling");
+                    return result(JobStatus.OUT_OF_MEMORY, "Memory limit of " + limits.memory() + " exceeded while compiling");
                 }
                 throw new SandboxException("The container ended while compiling: " + stderr.text().strip(), null);
             }
@@ -132,26 +175,30 @@ public class Sandbox {
             stageDone();
             if (overflow.isDone()) {
                 // stderr is left out: closing a stream early makes the docker command complain there.
-                return result(JobStatus.FAILED, "Output limit of " + limits.maxOutputBytes() + " bytes exceeded");
+                return result(JobStatus.OUTPUT_LIMIT, "Output limit of " + limits.maxOutputBytes() + " bytes exceeded");
             }
             if (!ended) {
                 return result(JobStatus.TIMEOUT, withStderr("Time limit of " + limit.toSeconds() + " s exceeded"));
             }
-            int exitCode = process.exitValue();
+            exitCode = process.exitValue();
             if (exitCode == 0) {
                 return result(JobStatus.COMPLETED, stderr.text().isEmpty() ? null : stderr.text());
             }
             // A kernel memory kill has no exit code of its own, so ask Docker about every failure.
-            return result(JobStatus.FAILED, killedForMemory()
-                    ? "Memory limit of " + limits.memory() + " exceeded"
-                    : withStderr("Program ended with exit code " + exitCode));
+            if (killedForMemory()) {
+                return result(JobStatus.OUT_OF_MEMORY, "Memory limit of " + limits.memory() + " exceeded");
+            }
+            // The runner uses this code when the Java heap is full. A program could fake it, but only for itself.
+            return exitCode == HEAP_FULL
+                    ? result(JobStatus.OUT_OF_MEMORY, withStderr("Java heap limit exceeded"))
+                    : result(JobStatus.RUNTIME_ERROR, withStderr("Program ended with exit code " + exitCode));
         }
 
         private void create() throws IOException, InterruptedException {
             Process process = new ProcessBuilder(createCommand()).redirectErrorStream(true).start();
+            creating = process;
             process.getOutputStream().close();
             if (!process.waitFor(limits.startLimit().toMillis(), TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly();
                 throw new SandboxException("Docker took too long to create a container", null);
             }
             if (process.exitValue() != 0) {
@@ -160,11 +207,23 @@ public class Sandbox {
             }
         }
 
+        /** Interrupting a job does not interrupt Docker, which may still be creating the container. */
+        void waitUntilCreated() {
+            try {
+                if (creating != null && !creating.waitFor(60, TimeUnit.SECONDS)) {
+                    creating.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         private List<String> createCommand() {
             // The container ends itself after this long, in case this process has died.
             Duration backstop = limits.startLimit().plus(limits.compileLimit()).plus(limit).plusSeconds(10);
             List<String> command = new ArrayList<>(List.of("docker", "create", "--interactive", "--pull", "never",
-                    "--name", name, "--label", LABEL,
+                    "--name", name,
+                    "--label", GROUP_LABEL + "=" + limits.group(),
                     "--network", "none",
                     "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
                     "--user", "65534:65534",
@@ -196,7 +255,10 @@ public class Sandbox {
             Process process = new ProcessBuilder("docker", "inspect", "--format", "{{.State.OOMKilled}}", name)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             String answer = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            process.waitFor();
+            if (process.waitFor() != 0) {
+                // Something else removed it, so its exit code says nothing about the program.
+                throw new SandboxException("The container disappeared", null);
+            }
             return answer.equals("true");
         }
 
@@ -214,7 +276,7 @@ public class Sandbox {
         }
 
         private SandboxResult result(JobStatus status, String error) {
-            return new SandboxResult(status, stdout.text(), error,
+            return new SandboxResult(status, stdout.text(), error, exitCode,
                     new Timings(stageMillis(1), stageMillis(2), stageMillis(3), stageMillis(4)));
         }
     }
@@ -232,24 +294,25 @@ public class Sandbox {
         }
     }
 
-    private static void remove(String name) {
+    private static boolean remove(String name) {
         for (int attempt = 1; attempt <= 3; attempt++) {
             try {
                 Process process = new ProcessBuilder("docker", "rm", "--force", name)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
                 if (process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) {
-                    return;
+                    return true;
                 }
                 Thread.sleep(1_000);
             } catch (IOException e) {
                 log.debug("docker rm could not run", e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return;
+                return false;
             }
         }
-        log.warn("Could not remove container {}", name);
+        log.warn("Could not remove container {}; the next sweep tries again", name);
+        return false;
     }
 
     /** Lets clean-ups that have begun finish before the process ends. */
