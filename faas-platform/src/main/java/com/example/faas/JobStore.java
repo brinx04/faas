@@ -39,9 +39,9 @@ public class JobStore {
     static final String QUEUE = "faas:queue";
     static final String GROUP = "workers";
     static final String WAKE_CHANNEL = "faas:wake";
-    private static final String JOBS = "faas:jobs";
-    private static final String ABANDONED = "faas:abandoned";
-    private static final String TOTALS = "faas:totals";
+    private static final String JOBS = "faas:jobs:";
+    private static final String ABANDONED = "faas:abandoned:";
+    private static final String TOTALS = "faas:totals:";
     private static final String WORKERS = "faas:workers";
     private static final int PREVIEW = 500;
 
@@ -72,66 +72,78 @@ public class JobStore {
      *
      * @param content the source code, or for a CALL its input
      */
-    public record Claim(String jobId, String entry, String attempt, Job.Kind kind, String content, String function,
-            String version, Duration limit, String workerId) {
+    public record Claim(String jobId, String entry, String attempt, Job.Kind kind, String content, String owner,
+            String function, String version, Duration limit, String workerId) {
     }
 
     /** @param created false if the idempotency key had been used for the same request before */
     public record Submission(String jobId, boolean created) {
     }
 
-    // ---- Callers
+    // ---- Callers. An owner sees only its own jobs; those of others look as if they did not exist.
 
-    public Submission submit(String code, long timeoutSeconds, String idempotencyKey) {
-        return submit(Job.Kind.RUN, code, "", "", timeoutSeconds, idempotencyKey);
+    public Submission submit(String owner, String code, long timeoutSeconds, String idempotencyKey) {
+        return submit(owner, Job.Kind.RUN, code, "", "", timeoutSeconds, idempotencyKey);
     }
 
     /** @param version null for the latest version that is ready */
-    public Submission call(String function, Integer version, String input, long timeoutSeconds, String idempotencyKey) {
-        return submit(Job.Kind.CALL, input, function, version == null ? "" : version.toString(), timeoutSeconds,
+    public Submission call(String owner, String function, Integer version, String input, long timeoutSeconds,
+            String idempotencyKey) {
+        return submit(owner, Job.Kind.CALL, input, function, version == null ? "" : version.toString(), timeoutSeconds,
                 idempotencyKey);
     }
 
-    private Submission submit(Job.Kind kind, String content, String function, String version, long timeoutSeconds,
+    private Submission submit(String owner, Job.Kind kind, String content, String function, String version, long timeoutSeconds,
             String idempotencyKey) {
-        List<?> reply = redis.execute(SUBMIT, List.of(), UUID.randomUUID().toString(), String.valueOf(timeoutSeconds),
-                String.valueOf(limits.queueCapacity()), idempotencyKey == null ? "" : idempotencyKey,
+        List<String> args = new ArrayList<>(List.of(UUID.randomUUID().toString(), owner, String.valueOf(timeoutSeconds),
+                idempotencyKey == null ? "" : idempotencyKey,
                 sha256(String.join("\n", kind.name(), function, version, String.valueOf(timeoutSeconds), content)),
-                String.valueOf(limits.refuseAtPercent()), kind.name(), content, function, version);
+                kind.name(), content, function, version));
+        args.addAll(limits.forAdding());
+        List<?> reply = redis.execute(SUBMIT, List.of(), args.toArray());
         return switch ((String) reply.getFirst()) {
             case "ACCEPTED" -> new Submission((String) reply.get(1), true);
             case "EXISTING" -> new Submission((String) reply.get(1), false);
-            case "FULL" -> throw new QueueFullException();
-            case "STORAGE_FULL" -> throw new StorageFullException();
             case "NOT_READY" -> throw new FunctionNotReadyException(function);
-            default -> throw new IdempotencyMismatchException();
+            case "MISMATCH" -> throw new IdempotencyMismatchException();
+            default -> throw refused((String) reply.getFirst());
         };
     }
 
-    public Optional<Job> find(String id) {
+    /** For the reasons that refusal() in common.lua gives. */
+    static OverloadedException refused(String reason) {
+        return new OverloadedException(switch (reason) {
+            case "OWNER_FULL" -> "You already have as many waiting and running jobs as one key may have. Try again shortly.";
+            case "FULL" -> "Too many jobs are waiting. Try again shortly.";
+            case "STORAGE_FULL" -> "Storage is nearly full, so no new work is accepted. Try again later.";
+            default -> throw new IllegalStateException(reason);
+        });
+    }
+
+    public Optional<Job> find(String owner, String id) {
         Map<String, String> fields = redis.<String, String>opsForHash().entries("faas:job:" + id);
-        return fields.isEmpty() ? Optional.empty() : Optional.of(toJob(fields, true));
+        return !owner.equals(fields.get("owner")) ? Optional.empty() : Optional.of(toJob(fields, true));
     }
 
     /** Newest first, without source code and with long output shortened. */
-    public List<Job> recent(int count) {
-        return read(redis.opsForZSet().reverseRange(JOBS, 0, count - 1L));
+    public List<Job> recent(String owner, int count) {
+        return read(redis.opsForZSet().reverseRange(JOBS + owner, 0, count - 1L));
     }
 
     /** Jobs that used up their attempts, newest first. */
-    public List<Job> abandoned(int count) {
-        return read(redis.opsForZSet().reverseRange(ABANDONED, 0, count - 1L));
+    public List<Job> abandoned(String owner, int count) {
+        return read(redis.opsForZSet().reverseRange(ABANDONED + owner, 0, count - 1L));
     }
 
     /** @return the job's status afterwards: CANCELLED, or how it had already ended; empty if unknown */
-    public Optional<JobStatus> cancel(String id) {
-        String status = redis.execute(CANCEL, List.of(), id);
+    public Optional<JobStatus> cancel(String owner, String id) {
+        String status = redis.execute(CANCEL, List.of(), id, owner);
         trimIfPossible();
         return "UNKNOWN".equals(status) ? Optional.empty() : Optional.of(JobStatus.valueOf(status));
     }
 
-    /** Cheaper than reading the whole job. */
-    public Optional<JobStatus> status(String id) {
+    /** Cheaper than reading the whole job. Does not check the owner. */
+    Optional<JobStatus> status(String id) {
         return Optional.ofNullable(redis.<String, String>opsForHash().get("faas:job:" + id, "status")).map(JobStatus::valueOf);
     }
 
@@ -152,11 +164,12 @@ public class JobStore {
     public Optional<Claim> take(String workerId, Duration lease, int maxAttempts) {
         List<?> reply = redis.execute(TAKE, List.of(), workerId, String.valueOf(lease.toMillis()),
                 String.valueOf(maxAttempts));
-        if (reply == null || reply.size() < 8) { // an empty reply arrives as a list holding one null
+        if (reply == null || reply.size() < 9) { // an empty reply arrives as a list holding one null
             return Optional.empty();
         }
         return Optional.of(new Claim((String) reply.get(0), (String) reply.get(1), (String) reply.get(2),
-                Job.Kind.valueOf((String) reply.get(5)), (String) reply.get(3), (String) reply.get(6), (String) reply.get(7),
+                Job.Kind.valueOf((String) reply.get(5)), (String) reply.get(3), (String) reply.get(8),
+                (String) reply.get(6), (String) reply.get(7),
                 Duration.ofSeconds(Long.parseLong((String) reply.get(4))), workerId));
     }
 
@@ -185,8 +198,8 @@ public class JobStore {
         long deleted;
         do {
             deleted = redis.execute(TRIM, List.of(), String.valueOf(limits.keepFinished().toMillis()),
-                    String.valueOf(limits.finishedPercent()));
-        } while (deleted == 200);
+                    String.valueOf(limits.finishedPercent()), String.valueOf(limits.finishedPercentPerKey()));
+        } while (deleted >= 200);
     }
 
     /** For use after a change that has already been saved, and must not look as if it failed. */
@@ -225,8 +238,12 @@ public class JobStore {
     public record WorkerView(String id, int slots, int running) {
     }
 
-    public record Metrics(long waiting, long running, Map<String, Long> finished, List<WorkerView> workers,
-            Storage storage) {
+    /** @param yours about the caller's own jobs; everything else is about the whole service */
+    public record Metrics(Usage yours, long waiting, long running, List<WorkerView> workers, Storage storage) {
+    }
+
+    /** @param active waiting and running jobs */
+    public record Usage(long active, long activeLimit, Map<String, Long> finished) {
     }
 
     /**
@@ -242,23 +259,26 @@ public class JobStore {
         return new Storage((Long) reply.get(0), (Long) reply.get(1), (Long) reply.get(2), (Long) reply.get(3) == 0);
     }
 
-    public Metrics metrics(Duration workerTimeout) {
+    public Metrics metrics(String owner, Duration workerTimeout) {
         List<WorkerView> workers = new ArrayList<>();
         for (String id : workersSeenWithin(workerTimeout)) {
             Map<String, String> fields = redis.<String, String>opsForHash().entries("faas:worker:" + id);
             workers.add(new WorkerView(id, Integer.parseInt(fields.getOrDefault("slots", "0")),
                     Integer.parseInt(fields.getOrDefault("running", "0"))));
         }
-        long all = Objects.requireNonNullElse(redis.opsForStream().size(QUEUE), 0L);
+        long all = Long.parseLong(Objects.requireNonNullElse(redis.opsForValue().get("faas:active-total"), "0"));
+        Object active = redis.opsForHash().get("faas:active", owner);
         long running = workers.stream().mapToLong(WorkerView::running).sum();
         Map<String, Long> finished = new LinkedHashMap<>();
-        Map<String, String> totals = redis.<String, String>opsForHash().entries(TOTALS);
+        Map<String, String> totals = redis.<String, String>opsForHash().entries(TOTALS + owner);
         for (JobStatus status : JobStatus.values()) {
             if (status.finished()) {
                 finished.put(status.name(), Long.parseLong(totals.getOrDefault(status.name(), "0")));
             }
         }
-        return new Metrics(Math.max(0, all - running), running, finished, workers, storage());
+        return new Metrics(
+                new Usage(active == null ? 0 : Long.parseLong((String) active), limits.activePerKey(), finished),
+                Math.max(0, all - running), running, workers, storage());
     }
 
     // ---- Helpers

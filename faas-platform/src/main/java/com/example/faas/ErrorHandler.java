@@ -31,8 +31,8 @@ class ErrorHandler {
         return answer(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler({QueueFullException.class, StorageFullException.class})
-    ResponseEntity<Map<String, String>> overloaded(RuntimeException e) {
+    @ExceptionHandler
+    ResponseEntity<Map<String, String>> overloaded(OverloadedException e) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(HttpHeaders.RETRY_AFTER, "5")
                 .body(Map.of("error", e.getMessage()));
     }
