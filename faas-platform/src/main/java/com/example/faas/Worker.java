@@ -18,19 +18,17 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.stereotype.Component;
 
 import com.example.faas.JobStore.Claim;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-
 /** Takes jobs from Redis, runs them in sandboxes and records what happened. */
 @Component
 @ConditionalOnBooleanProperty(name = "faas.worker.enabled", matchIfMissing = true)
-public class Worker implements MessageListener {
+public class Worker implements MessageListener, SmartLifecycle {
 
     private static final Logger log = LoggerFactory.getLogger(Worker.class);
     /** Used if a wake-up message was missed. */
@@ -46,6 +44,7 @@ public class Worker implements MessageListener {
     private final Semaphore wake = new Semaphore(0);
     private final ExecutorService slots = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(2);
+    private volatile boolean started;
     private volatile boolean stopping;
 
     public Worker(JobStore store, Sandbox sandbox, WorkerProperties config) {
@@ -54,8 +53,9 @@ public class Worker implements MessageListener {
         this.config = config;
     }
 
-    @PostConstruct
-    void start() {
+    @Override
+    public void start() {
+        started = true;
         try {
             store.createGroup();
         } catch (DataAccessException e) {
@@ -71,9 +71,13 @@ public class Worker implements MessageListener {
         log.info("{} started with {} slots", id, config.slots());
     }
 
-    /** Stops taking jobs, and gives back the ones still running so another worker can start them at once. */
-    @PreDestroy
-    void stop() {
+    /**
+     * Stops taking jobs, and gives back the ones still running so another worker can start them at once.
+     * As a lifecycle bean in the default, last phase this runs before Spring closes the Redis connection.
+     */
+    @Override
+    public void stop() {
+        started = false;
         stopping = true;
         wake.release(config.slots());
         running.values().forEach(task -> task.cancel(true));
@@ -88,6 +92,11 @@ public class Worker implements MessageListener {
         } catch (DataAccessException e) {
             log.warn("Could not tell Redis that {} is leaving; it will be noticed", id);
         }
+    }
+
+    @Override
+    public boolean isRunning() {
+        return started;
     }
 
     @Override

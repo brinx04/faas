@@ -1,7 +1,7 @@
 // Correctness, throughput and latency.
 //
 //   node bench/load.mjs --version=current --seconds=60 --runs=5 --levels=1,10,50,100
-//   node bench/load.mjs --version=legacy,current     alternates the versions, run by run
+//   node bench/load.mjs --version=legacy,isolated,current     alternates the versions, run by run
 //   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
 //   node bench/load.mjs --version=current --burst=1000
 //
@@ -13,7 +13,7 @@
 //   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
 // - With --rates, latency runs from the moment a job was due to be sent, so a slow
 //   server cannot make itself look better by delaying the client.
-import { buildLegacy, startLegacy, startCurrent, program, sleep, environment, currentCommit, percentile }
+import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, ISOLATED_COMMIT }
   from "./lib.mjs";
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
@@ -141,8 +141,11 @@ async function drive(server, test, seconds) {
 
 if (!TESTS.length) throw new Error("give at least one of --levels, --rates or --burst");
 if (VERSIONS.includes("legacy")) buildLegacy();
-const start = { legacy: () => startLegacy("faas-bench-load", 18200), current: startCurrent };
-const env = await environment(VERSIONS.map((v) => (v === "legacy" ? "5eb6580" : currentCommit())).join(", "));
+if (VERSIONS.includes("isolated")) buildIsolated();
+const start = { legacy: () => startLegacy("faas-bench-load", 18200),
+  isolated: () => startIsolated("faas-bench-isolated", 18202),
+  current: startCurrent };
+const env = await environment(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()).join(", "));
 const rows = [];
 for (const test of TESTS) {
   for (let run = 1; run <= RUNS; run++) {
