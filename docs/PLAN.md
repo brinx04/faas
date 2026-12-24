@@ -3,9 +3,11 @@
 Living document: update the status list whenever a step lands, so a new session can continue from here.
 
 ## Status
-- [ ] 1. `main`, build fix, benchmark scripts and baseline: done locally on `fix/build-and-baseline`, not pushed (needs a GitHub login)
-- [ ] 2. CI and dependency upgrades: done locally on `ci/checks-and-upgrades`; the workflow has not run on GitHub yet
-- [ ] 3. Isolation and attack table: done locally on `feat/sandbox`, stacked on step 2. Eight of the ten isolation tests were seen failing on the old code and the exit test killed the test process; the fork-bomb test was not run there
+What is proven and what is not: [GAPS.md](GAPS.md).
+
+- [x] 1. `main`, build fix, benchmark scripts and baseline
+- [x] 2. CI and dependency upgrades
+- [ ] 3. Isolation: on `main`, but the audit found faults F1 to F5 in it
 - [ ] 4. Redis state and recovery. Also: split the API from the workers, and remove stopped sandboxes left by a dead worker
 - [ ] 5. API, then frontend
 - [ ] 6. Load tests and tuning
