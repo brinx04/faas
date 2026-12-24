@@ -13,7 +13,7 @@
 //   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
 // - With --rates, latency runs from the moment a job was due to be sent, so a slow
 //   server cannot make itself look better by delaying the client.
-import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, ISOLATED_COMMIT }
+import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, requireFreeMemory, ISOLATED_COMMIT }
   from "./lib.mjs";
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
@@ -28,10 +28,30 @@ const TESTS = [
   ...numbers(options.burst).map((burst) => ({ name: `${burst} at once`, burst })),
 ];
 const POLL_MS = 20;
+const SLOTS = Number(process.env.FAAS_WORKER_SLOTS ?? 4);
 const WARM_UP_JOBS = 5;
 /** How long to wait for the last jobs once no more are being sent. */
 const STRAGGLER_MS = Number(options.stragglers ?? 60) * 1000;
 let serial = 0;
+
+/**
+ * Splits the time of the worker's slots, per job, using only the server's own times. The parts add
+ * up to slots x time / jobs, so they show directly what limits the number of jobs per minute.
+ * - sandbox: creating and starting the container, compiling and running
+ * - handover: the rest of the time between taking a job and recording its result
+ * - gap: from recording one result to taking the next job
+ */
+function slotTime(results, windowMs) {
+  const all = results.map((r) => ({ from: +new Date(r.startedAt), to: +new Date(r.finishedAt),
+    sandbox: ["create", "start", "compile", "run"].reduce((sum, k) => sum + (r.timings?.[k] ?? 0), 0) }));
+  if (all.length < 2 || !windowMs) return null;
+  const from = Math.min(...all.map((j) => j.from)), to = from + windowMs;
+  const done = all.filter((j) => j.to <= to);
+  const busy = all.reduce((sum, j) => sum + Math.max(0, Math.min(j.to, to) - j.from), 0);
+  const mean = (pick) => Math.round(done.reduce((sum, j) => sum + pick(j), 0) / done.length);
+  return { jobs: done.length, sandbox: mean((j) => j.sandbox), handover: mean((j) => j.to - j.from - j.sandbox),
+    gap: Math.round((SLOTS * windowMs - busy) / done.length) };
+}
 
 async function drive(server, test, seconds) {
   const jobs = [];
@@ -134,6 +154,7 @@ async function drive(server, test, seconds) {
       create: stage((r) => r.timings?.create), start: stage((r) => r.timings?.start),
       compile: stage((r) => r.timings?.compile), run: stage((r) => r.timings?.run),
     },
+    slotTime: slotTime(jobs.map((j) => j.result).filter((r) => r?.startedAt && r.finishedAt), seconds * 1000),
     listErrors, refusedConnections: server.stats.refused,
     latenciesMs: latencies.map((ms) => (Number.isFinite(ms) ? Math.round(ms) : null)),
   };
@@ -144,21 +165,28 @@ if (VERSIONS.includes("legacy")) buildLegacy();
 if (VERSIONS.includes("isolated")) buildIsolated();
 const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   isolated: () => startIsolated("faas-bench-isolated", 18202),
-  current: startCurrent };
+  current: startCurrent,
+  // The same, but Redis writes to disk once a second instead of before every answer.
+  everysec: () => startCurrent({ FAAS_REDIS_FSYNC: "everysec" }) };
 const env = await environment(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()).join(", "));
 const rows = [];
+let problem;
+try {
 for (const test of TESTS) {
   for (let run = 1; run <= RUNS; run++) {
     for (const version of VERSIONS) {
       const server = await start[version]();
+      let freeGb;
       try {
         for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
-        const row = { version, test: test.name, run, ...await drive(server, test, SECONDS) };
+        freeGb = requireFreeMemory();
+        const row = { version, test: test.name, run, freeGb, ...await drive(server, test, SECONDS) };
         rows.push(row);
         console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
       } finally { await server.stop(); }
     }
   }
 }
-console.log(JSON.stringify({ env, options, rows }));
-process.exit(0);
+} catch (e) { problem = e.message; console.error(`stopped: ${problem}`); }
+console.log(JSON.stringify({ env, options, ...(problem && { problem }), rows }));
+process.exit(problem ? 1 : 0);
