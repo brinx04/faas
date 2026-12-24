@@ -1,97 +1,161 @@
-// Correctness and latency. A job counts as correct only if it is COMPLETED and
-// its output is exactly the unique text that job printed.
-//   node bench/load.mjs [runs=3] [secondsPerLevel=5]
-import { buildLegacy, startLegacy, program, sleep, percentile, environment } from "./lib.mjs";
+// Correctness, throughput and latency.
+//
+//   node bench/load.mjs --version=current --seconds=60 --runs=5 --levels=1,10,50,100
+//   node bench/load.mjs --version=legacy,current     alternates the versions, run by run
+//   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
+//   node bench/load.mjs --version=current --burst=1000
+//
+// Rules, the same for every version:
+// - Correct means COMPLETED with exactly the unique text that job printed.
+// - Rates divide by the whole planned window, whatever happened in it. Only jobs that
+//   finished inside the window count towards them.
+// - Every job sent counts. Refused, wrong, failed and unfinished jobs are failures, and
+//   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
+// - With --rates, latency runs from the moment a job was due to be sent, so a slow
+//   server cannot make itself look better by delaying the client.
+import { buildLegacy, startLegacy, startCurrent, program, sleep, environment, currentCommit, percentile }
+  from "./lib.mjs";
 
-const RUNS = Number(process.argv[2] ?? 3);
-const SECONDS = Number(process.argv[3] ?? 5);
-const LEVELS = [1, 10, 50, 100];
-const STRAGGLER_MS = 15_000; // a job not finished by then is reported as neverSeen
-const WARM_UP_JOBS = 20;
+const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
+const list = (text) => (text ? text.split(",") : []);
+const numbers = (text) => list(text).map(Number);
+const SECONDS = Number(options.seconds ?? 60);
+const RUNS = Number(options.runs ?? 5);
+const VERSIONS = list(options.version ?? "current");
+const TESTS = [
+  ...numbers(options.levels).map((clients) => ({ name: `${clients} concurrent`, clients })),
+  ...numbers(options.rates).map((rate) => ({ name: `${rate} per second`, rate })),
+  ...numbers(options.burst).map((burst) => ({ name: `${burst} at once`, burst })),
+];
 const POLL_MS = 20;
+const WARM_UP_JOBS = 5;
+/** How long to wait for the last jobs once no more are being sent. */
+const STRAGGLER_MS = Number(options.stragglers ?? 60) * 1000;
 let serial = 0;
 
-async function drive(server, { clients, more }) {
+async function drive(server, test, seconds) {
+  const jobs = [];
   const waiting = new Map();
-  const results = [];
-  let pollErrors = 0, polling = true, lastFinish = 0;
+  let polling = true, listErrors = 0;
 
   const poller = (async () => {
     while (polling) {
       try {
         const done = await server.finished();
         const now = performance.now();
-        for (const [id, w] of waiting) {
-          const job = done.get(id);
-          if (!job) continue;
+        for (const [id, job] of waiting) {
+          const seen = done.get(id);
+          if (!seen) continue;
           waiting.delete(id);
-          lastFinish = now;
-          results.push({ id, job, expected: w.expected, ms: now - w.start });
-          w.resolve();
+          job.finished = now;
+          job.result = seen;
+          job.resolve();
         }
-      } catch { pollErrors++; }
+      } catch { listErrors++; }
       await sleep(POLL_MS);
     }
   })();
 
-  const started = performance.now();
-  let submitted = 0;
-  await Promise.all(Array.from({ length: clients }, async () => {
-    while (more(submitted, performance.now() - started)) {
-      submitted++;
-      const text = `job-${++serial}`;
-      const start = performance.now();
-      const id = await server.submit(program(`System.out.println("${text}");`), 30);
-      await Promise.race([
-        new Promise((resolve) => waiting.set(id, { start, expected: `${text}\n`, resolve })),
-        sleep(STRAGGLER_MS),
-      ]);
+  async function send(due) {
+    const text = `job-${++serial}`;
+    const job = { due, expected: `${text}\n` };
+    jobs.push(job);
+    const done = new Promise((resolve) => { job.resolve = resolve; });
+    const id = await server.submit(program(`System.out.println("${text}");`), 30);
+    if (id === null) { job.refused = true; return; }
+    job.id = id;
+    waiting.set(id, job);
+    await done;
+  }
+
+  const start = performance.now();
+  const end = start + seconds * 1000;
+  const sending = [];
+  if (test.burst) {
+    for (let i = 0; i < test.burst; i++) sending.push(send(start));
+  } else if (test.rate) {
+    for (let i = 0; i < test.rate * seconds; i++) {
+      const due = start + (i * 1000) / test.rate;
+      await sleep(Math.max(0, due - performance.now()));
+      sending.push(send(due));
     }
-  }));
-  const wallMs = lastFinish - started;
+    await sleep(Math.max(0, end - performance.now()));
+  } else {
+    for (let c = 0; c < test.clients; c++) {
+      sending.push((async () => {
+        while (performance.now() < end) {
+          await send(performance.now());
+          if (jobs.at(-1)?.refused) await sleep(100);
+        }
+      })());
+    }
+    await sleep(end - performance.now());
+  }
+  await Promise.race([Promise.all(sending), sleep(STRAGGLER_MS)]);
   polling = false;
   await poller;
 
-  // Judge correctness from the final state: the original server marks a job
-  // COMPLETED slightly before it stores the output. That delay is not counted as wrong.
-  // Its job list can also fail for good once its map is corrupted; then the job is
-  // judged as it looked when it was first seen finished.
-  let final = null, finalReadErrors = 0;
-  while (!final && finalReadErrors < 10) {
-    await sleep(500);
-    try { final = await server.finished(); } catch { finalReadErrors++; }
+  // The original server marks a job COMPLETED just before storing its output, so look again.
+  let final = new Map();
+  for (let i = 0; i < 10 && !final.size; i++) {
+    try { final = await server.finished(); } catch { listErrors++; await sleep(500); }
   }
-  for (const r of results) {
-    const job = final?.get(r.id) ?? r.job;
-    r.correct = job.status === "COMPLETED" && job.output === r.expected;
-    r.execMs = job.executionTimeMs;
+  for (const job of jobs) {
+    const result = final.get(job.id) ?? job.result;
+    job.correct = job.finished !== undefined && result.status === "COMPLETED" && result.output === job.expected;
+    job.result = result;
   }
 
-  const ms = results.map((r) => r.ms);
-  return { submitted, finished: results.length, correct: results.filter((r) => r.correct).length,
-    neverSeen: waiting.size, jobsPerMin: Math.round(results.length / wallMs * 60_000),
-    p50: percentile(ms, 50), p95: percentile(ms, 95),
-    serverExecP50: percentile(results.map((r) => r.execMs), 50), pollErrors, finalReadErrors,
-    refusedThenRetried: server.stats.refused };
+  // A burst has no planned window: it lasts until its last job, or until waiting is given up.
+  const lastFinish = Math.max(...jobs.map((j) => j.finished ?? start + STRAGGLER_MS));
+  const windowMs = test.burst ? lastFinish - start : seconds * 1000;
+  const inWindow = (j) => j.finished !== undefined && j.finished <= start + windowMs;
+  const perMinute = (n) => +(n / windowMs * 60_000).toFixed(1);
+  const latencies = jobs.map((j) => (j.correct ? j.finished - j.due : Infinity));
+  const finite = (ms) => (Number.isFinite(ms) ? ms : null);
+  const statuses = {};
+  for (const j of jobs) {
+    const s = j.refused ? "REFUSED" : j.finished === undefined ? "UNFINISHED" : j.result.status;
+    statuses[s] = (statuses[s] ?? 0) + 1;
+  }
+  const stage = (pick) => percentile(jobs.filter((j) => j.correct).map((j) => pick(j.result))
+    .filter((ms) => Number.isFinite(ms)), 50);
+
+  return {
+    windowSeconds: +(windowMs / 1000).toFixed(2),
+    sent: jobs.length, correct: jobs.filter((j) => j.correct).length,
+    failed: jobs.filter((j) => !j.correct).length, statuses,
+    correctPerMin: perMinute(jobs.filter((j) => j.correct && inWindow(j)).length),
+    finishedPerMin: perMinute(jobs.filter(inWindow).length),
+    p50: finite(percentile(latencies, 50)), p95: finite(percentile(latencies, 95)), p99: finite(percentile(latencies, 99)),
+    // Server-side medians, for versions that record them.
+    stagesP50: {
+      queue: stage((r) => new Date(r.startedAt) - new Date(r.submittedAt)),
+      create: stage((r) => r.timings?.create), start: stage((r) => r.timings?.start),
+      compile: stage((r) => r.timings?.compile), run: stage((r) => r.timings?.run),
+    },
+    listErrors, refusedConnections: server.stats.refused,
+    latenciesMs: latencies.map((ms) => (Number.isFinite(ms) ? Math.round(ms) : null)),
+  };
 }
 
-console.error("building the baseline image...");
-buildLegacy();
-const env = await environment();
+if (!TESTS.length) throw new Error("give at least one of --levels, --rates or --burst");
+if (VERSIONS.includes("legacy")) buildLegacy();
+const start = { legacy: () => startLegacy("faas-bench-load", 18200), current: () => startCurrent(18201) };
+const env = await environment(VERSIONS.map((v) => (v === "legacy" ? "5eb6580" : currentCommit())).join(", "));
 const rows = [];
-for (let run = 1; run <= RUNS; run++) {
-  for (const test of ["burst", ...LEVELS]) {
-    const server = await startLegacy(`faas-bench-load`, 18200);
-    try {
-      const plan = test === "burst"
-        ? { clients: 1000, more: (n) => n < 1000 }
-        : { clients: test, more: (_, ms) => ms < SECONDS * 1000 };
-      await drive(server, { clients: 1, more: (n) => n < WARM_UP_JOBS });
-      const row = { run, test: test === "burst" ? "1000 at once" : `${test} concurrent`, ...await drive(server, plan) };
-      rows.push(row);
-      console.error(JSON.stringify(row));
-    } finally { await server.stop(); }
+for (const test of TESTS) {
+  for (let run = 1; run <= RUNS; run++) {
+    for (const version of VERSIONS) {
+      const server = await start[version]();
+      try {
+        for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
+        const row = { version, test: test.name, run, ...await drive(server, test, SECONDS) };
+        rows.push(row);
+        console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
+      } finally { await server.stop(); }
+    }
   }
 }
-console.log(JSON.stringify({ env, secondsPerLevel: SECONDS, rows }, null, 1));
+console.log(JSON.stringify({ env, options, rows }));
 process.exit(0);

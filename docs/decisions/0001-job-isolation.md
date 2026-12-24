@@ -23,7 +23,9 @@ One new container per job, never reused. gVisor can be switched on with `faas.sa
 - Source code arrives on stdin, so it never touches a command line or the host's disk.
 - Compiling also happens inside the container, because the compiler is reading untrusted input.
 - The result comes from the container's exit code and the worker's clock, not from anything the program prints.
-- `timeout` runs as process 1 in the container and ends it 10 seconds after the job's limit, even if the server has died.
+- Starting (30 s), compiling (20 s) and running (the job's own limit) are timed separately. The runner in the container signals when it has started and when it has compiled. Both signals come before any user code runs, so user code cannot fake them.
+- `timeout` runs as process 1 in the container and ends it 10 seconds after all three limits together, even if the server has died.
+- The container is created and started in two steps. Creating is always waited for, so the clean-up always has a container to remove.
 
 ## The Docker socket
 Whatever starts containers can control the host, so access to the socket is close to root. A filtering proxy does not change that while it allows creating containers. Here the service builds the whole `docker run` command itself and takes nothing from the request except the source code. Today the API and the workers are still one process; step 4 separates them so that the API has no Docker access.
@@ -31,6 +33,4 @@ Whatever starts containers can control the host, so access to the socket is clos
 ## Trade-offs and known limits
 - Starting a container for each job is much slower than running it in the server. Step 6 looks at containers started in advance, still used only once.
 - Containers share the host's kernel, so a kernel bug could let a job out. Use a dedicated host, and gVisor, for people you do not trust.
-- The time limit includes starting the container and compiling, so a slow host leaves the program less time.
 - If the server dies, the job's stopped container stays until it is removed by hand. Step 4 adds the clean-up.
-- A program can pick its own exit code, so it can make itself look like a compile error. That mislabels only its own job.

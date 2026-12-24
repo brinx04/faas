@@ -18,8 +18,8 @@ export async function submitBatch(code, count = 1, timeout = 3) {
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Batch submit failed: ${text}`);
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error ?? `Submitting failed (HTTP ${res.status})`);
   }
 
   return res.json();
