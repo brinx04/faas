@@ -1,0 +1,98 @@
+// Shared helpers for the benchmark scripts. Needs Node 20+, git and Docker.
+import { execFile, execFileSync } from "node:child_process";
+import os from "node:os";
+import { promisify } from "node:util";
+
+export const BASELINE_COMMIT = "5eb6580251ebb3f03236c64e6ccc225e8ab5a7fb";
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Asynchronous on purpose: a blocking call would stall timers and health checks
+// belonging to other servers being measured at the same time.
+export const docker = async (...args) => (await promisify(execFile)("docker", args)).stdout.trim();
+
+export const program = (body) =>
+  `public class Main { public static void main(String[] args) throws Exception { ${body} } }`;
+
+export function buildLegacy() {
+  const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
+  const root = git("rev-parse", "--show-toplevel").toString().trim();
+  const context = git("-C", root, "archive", "--format=tar",
+    "--add-file=bench/legacy/Dockerfile", `${BASELINE_COMMIT}:faas-platform`);
+  execFileSync("docker", ["build", "-q", "-t", "faas-legacy", "-"], { input: context });
+}
+
+/** Starts a fresh copy of the original server. Always bound to localhost only. */
+export async function startLegacy(name, port, flags = []) {
+  await docker("run", "-d", "--name", name, "--memory", "2g", "--pids-limit", "1024",
+    "-p", `127.0.0.1:${port}:8080`, ...flags, "faas-legacy");
+  const server = legacyClient(`http://127.0.0.1:${port}`);
+  await server.ready();
+  return { ...server, name, stop: () => docker("rm", "-f", name) };
+}
+
+/** The operations the benchmarks need, so another version can supply its own client. */
+export function legacyClient(base) {
+  const stats = { refused: 0 };
+  return {
+    stats,
+    async ready() {
+      for (let i = 0; i < 240; i++) {
+        try { if ((await fetch(`${base}/health`)).ok) return; } catch { /* still starting */ }
+        await sleep(250);
+      }
+      throw new Error("server did not start");
+    },
+    async alive() {
+      try { return (await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) })).ok; }
+      catch { return false; }
+    },
+    async submit(code, timeout) {
+      let res;
+      for (let attempt = 1; !res; attempt++) {
+        try {
+          res = await fetch(`${base}/run`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, timeout }),
+          });
+        } catch (e) {
+          // Refused means the server never saw the request, so a retry cannot create a
+          // second job. Any other error might mean it did, so that is not retried.
+          if (e.cause?.code !== "ECONNREFUSED" || attempt === 20) throw e;
+          stats.refused++;
+          await sleep(25 * attempt);
+        }
+      }
+      if (!res.ok) throw new Error(`submit: HTTP ${res.status}`);
+      return (await res.json()).id;
+    },
+    /** Finished jobs by id. There is no single-job endpoint, so this lists them all. */
+    async finished() {
+      const res = await fetch(`${base}/jobs`);
+      if (!res.ok) throw new Error(`jobs: HTTP ${res.status}`);
+      // The list can contain nulls because the server's map is corrupted by races.
+      return new Map((await res.json())
+        .filter((j) => j && j.status !== "PENDING" && j.status !== "RUNNING")
+        .map((j) => [j.id, j]));
+    },
+  };
+}
+
+export const percentile = (values, p) => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return Math.round(sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)]);
+};
+
+export async function environment() {
+  return {
+    date: new Date().toISOString(),
+    commit: BASELINE_COMMIT.slice(0, 7),
+    cpu: os.cpus()[0].model.trim(),
+    logicalCpus: os.cpus().length,
+    hostMemoryGb: +(os.totalmem() / 2 ** 30).toFixed(1),
+    os: `${os.type()} ${os.release()}`,
+    docker: await docker("version", "--format", "{{.Server.Version}}"),
+    dockerMemoryGb: +((await docker("info", "--format", "{{.MemTotal}}")) / 2 ** 30).toFixed(1),
+    otherContainersRunning: (await docker("ps", "-q")).split("\n").filter(Boolean).length,
+  };
+}
