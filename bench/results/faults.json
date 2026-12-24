@@ -1,0 +1,94 @@
+{
+ "env": {
+  "date": "2026-12-24T17:09:05.000Z",
+  "commit": "f96f8f9",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 28
+ },
+ "honest": {
+  "COMPLETED": 40
+ },
+ "slowest": {
+  "create": 395,
+  "start": 642,
+  "compile": 930,
+  "run": 138
+ },
+ "leaks": [
+  {
+   "round": 1,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 2,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 3,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 4,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 5,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 6,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 7,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 8,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 9,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  },
+  {
+   "round": 10,
+   "statuses": {
+    "TIMEOUT": 12
+   },
+   "containersLeft": 0
+  }
+ ]
+}
