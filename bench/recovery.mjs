@@ -60,7 +60,7 @@ try {
     await docker("start", worker);
     await until(async () => !(await sandboxes("--all")).includes(orphan));
     const orphanGoneMs = Math.round(performance.now() - killed);
-    await fetch(`http://127.0.0.1:18080/api/v1/jobs/${id}/cancel`, { method: "POST" });
+    await server.cancel(id);
     const allGoneMs = await until(async () => !(await sandboxes("--all")).length);
     return { orphanStillRunningAfter5s: stillRunning, orphanGoneMs, finalStatus: (await get(id)).status, sandboxesLeft: allGoneMs === null ? "some" : 0 };
   });
@@ -77,14 +77,14 @@ try {
     await docker("pause", frozen);
     await sleep(25_000);
     const during = await get(job.id);
-    const recordedBefore = (await server.metrics()).finished.COMPLETED;
+    const recordedBefore = (await server.metrics()).yours.finished.COMPLETED;
     await docker("unpause", frozen);
     await sleep(5000);
     const after = await get(job.id);
     const log = await docker("logs", "--since", "10s", frozen);
     const result = { ...await check([job]), finishedByTheOtherWorker: during.status === "COMPLETED" && during.workerId !== first,
       resultUnchangedByLateWorker: JSON.stringify(during) === JSON.stringify(after),
-      recordedAgainAfterThaw: (await server.metrics()).finished.COMPLETED - recordedBefore,
+      recordedAgainAfterThaw: (await server.metrics()).yours.finished.COMPLETED - recordedBefore,
       lateWorkerSaid: log.split("\n").filter((l) => /Stopped job|Discarded a late result/.test(l)).map((l) => l.replace(/.* : /, "").trim()) };
     await compose("up", "--detach", "--no-recreate", "--scale", "worker=1", "worker");
     return result;
@@ -99,7 +99,7 @@ try {
       await docker("start", current);
     }
     await until(async () => ended(await get(id)));
-    const listed = (await (await fetch("http://127.0.0.1:18080/api/v1/jobs/abandoned")).json()).some((j) => j.id === id);
+    const listed = (await server.abandoned()).some((j) => j.id === id);
     const job = await get(id);
     return { status: job.status, attempts: job.attempts, listedAsAbandoned: listed, error: job.error };
   });
@@ -110,7 +110,7 @@ try {
     const times = [];
     for (let i = 0; i < 20; i++) { const t = performance.now(); if (!await server.alive()) times.push(Infinity); times.push(performance.now() - t); }
     const metrics = await server.metrics();
-    await Promise.all(accepted.map((id) => fetch(`http://127.0.0.1:18080/api/v1/jobs/${id}/cancel`, { method: "POST" })));
+    await Promise.all(accepted.map((id) => server.cancel(id)));
     const drainedMs = await until(async () => { const m = await server.metrics(); return m.waiting + m.running === 0; });
     return { accepted: accepted.length, refusedWith429: ids.length - accepted.length, waitingAndRunning: metrics.waiting + metrics.running,
       slowestHealthCheckMs: Math.round(Math.max(...times)), drainedAfterCancelMs: drainedMs,
