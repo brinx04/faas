@@ -173,6 +173,19 @@ class JobStoreTests {
     }
 
     @Test
+    void workerThatGaveAJobBackCanNoLongerChangeIt() {
+        String id = submit();
+        Claim old = take("a", LONG_LEASE);
+        store.release(old);
+        Claim current = take("b", LONG_LEASE);
+        assertThat(store.finish(old, result("late"))).isFalse();
+        assertThat(store.renew(old)).isFalse();
+        assertThat(store.release(old)).isFalse();
+        assertThat(store.finish(current, result("right"))).isTrue();
+        assertThat(job(id).output()).isEqualTo("right");
+    }
+
+    @Test
     void cancellingWorksBeforeAndDuringARun() {
         String waiting = submit();
         assertThat(store.cancel(waiting)).contains(JobStatus.CANCELLED);
