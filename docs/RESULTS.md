@@ -92,7 +92,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 ## Isolated jobs: attacks again
 
-- **Commit:** `2aba3db`, 2026-12-24, same machine, one run
+- **Commit:** `4aa4cf3`, 2026-12-24, same machine, one run
 - **How:** `node bench/attacks-legacy.mjs http://127.0.0.1:18300`. All seven ran one after another on the same server, with an ordinary job after each.
 
 | Attack | Status | What stopped it | Server alive | Next job worked | Sandboxes left running |
@@ -111,7 +111,7 @@ Speed at 1 to 100 clients is in the short comparison at the end. A first attempt
 
 ## Faults found in the first isolated version
 
-One-off checks on `cb569d4`, 24 December 2026. They show that a fault existed, not how often it happens. All are fixed, with tests.
+One-off checks on `4047d74`, 24 December 2026. They show that a fault existed, not how often it happens. All are fixed, with tests.
 
 | Fault | What was seen |
 |---|---|
@@ -169,7 +169,7 @@ These runs were made before one later fix, which stops a worker that gave a job 
 
 **One 20-second run per row, so treat small differences as noise.** The full comparison, five runs of 60 seconds, comes with the final design.
 
-- **Measured:** 24 December 2026, `a6a4144, 6764b86`. "Isolated" is `a6a4144`: one process with jobs in memory. "Redis" is the Compose setup, with every change written to disk.
+- **Measured:** 24 December 2026, `47a346c, 2894e75`. "Isolated" is `47a346c`: one process with jobs in memory. "Redis" is the Compose setup, with every change written to disk.
 - **Conditions:** no other containers running, versions alternated, 4 jobs at a time in both. The computer was short of memory during the runs.
 - **How:** `node bench/load.mjs --version=isolated,current --levels=1,10 --seconds=20 --runs=1`, then the same with `--levels=50,100`. Raw data in `short-isolated-current.json`.
 
@@ -191,7 +191,7 @@ These runs were made before one later fix, which stops a worker that gave a job 
 
 ## Attacks on the Redis version
 
-- **Measured:** 25 December 2026, `e66c499`, `node bench/attacks.mjs 10`, raw data in `attacks.json`. Four slots, and the default limits.
+- **Measured:** 25 December 2026, `1027c26`, `node bench/attacks.mjs 10`, raw data in `attacks.json`. Four slots, and the default limits.
 - **How:** each attack ran 10 times under one API key, while another key sent 20 ordinary jobs. The storage attack was one long run. The other containers on the machine were running, so times are only a rough guide.
 - **Result:** every attack ended as expected, the service stayed up, 520 of 520 ordinary jobs were correct, and no sandbox was left behind.
 
