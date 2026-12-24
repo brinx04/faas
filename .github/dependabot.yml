@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /faas-platform
+    schedule: { interval: weekly }
+    groups: { maven: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /faas-frontend
+    schedule: { interval: weekly }
+    groups: { npm: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
