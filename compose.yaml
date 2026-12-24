@@ -1,0 +1,59 @@
+# Published ports are on 127.0.0.1 only: anyone who can reach them can run code.
+name: faas
+
+services:
+  redis:
+    image: redis:8.12-alpine
+    # Every accepted change is on disk before Redis answers. Nothing is ever evicted.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Only builds the image that jobs run in, then exits.
+  sandbox-image:
+    image: faas-sandbox
+    build: faas-sandbox
+    entrypoint: ["true"]
+    network_mode: none
+
+  api:
+    build: { context: faas-platform, target: api }
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+    ports: ["127.0.0.1:${FAAS_API_PORT:-8080}:8080"]
+    depends_on:
+      redis: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  worker:
+    build: { context: faas-platform, target: worker }
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      FAAS_WORKER_SLOTS: ${FAAS_WORKER_SLOTS:-4}
+      # Workers remove leftover sandboxes of their own group, so two copies must not share one.
+      FAAS_SANDBOX_GROUP: ${COMPOSE_PROJECT_NAME}
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    depends_on:
+      redis: { condition: service_healthy }
+      sandbox-image: { condition: service_completed_successfully }
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build: faas-frontend
+    ports: ["127.0.0.1:${FAAS_WEB_PORT:-8081}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  redis-data:

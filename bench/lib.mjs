@@ -1,5 +1,6 @@
 // Shared helpers for the benchmark scripts. Needs Node 20+, git and Docker.
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { promisify } from "node:util";
 
@@ -12,8 +13,28 @@ export const docker = async (...args) => (await promisify(execFile)("docker", ar
 export const program = (body) =>
   `public class Main { public static void main(String[] args) throws Exception { ${body} } }`;
 
+const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
+
+/** The fixed isolated version, before Redis. */
+export const ISOLATED_COMMIT = "ef107bb";
+
+export function buildIsolated() {
+  const root = git("rev-parse", "--show-toplevel").toString().trim();
+  execFileSync("docker", ["build", "-q", "-t", "faas-isolated", "-"], { input: git("-C", root, "archive", "--format=tar",
+    "--add-file=bench/isolated/Dockerfile", ISOLATED_COMMIT) });
+  execFileSync("docker", ["build", "-q", "-t", "faas-sandbox-isolated", "-"],
+    { input: git("-C", root, "archive", "--format=tar", `${ISOLATED_COMMIT}:faas-sandbox`) });
+}
+
+export async function startIsolated(name, port) {
+  await docker("run", "-d", "--name", name, "-p", `127.0.0.1:${port}:8080`,
+    "-v", "/var/run/docker.sock:/var/run/docker.sock", "faas-isolated");
+  const server = legacyClient(`http://127.0.0.1:${port}`);
+  await server.ready();
+  return { ...server, stop: () => docker("rm", "-f", name) };
+}
+
 export function buildLegacy() {
-  const git = (...a) => execFileSync("git", a, { maxBuffer: 1 << 28 });
   const root = git("rev-parse", "--show-toplevel").toString().trim();
   const context = git("-C", root, "archive", "--format=tar",
     "--add-file=bench/legacy/Dockerfile", `${BASELINE_COMMIT}:faas-platform`);
@@ -29,14 +50,80 @@ export async function startLegacy(name, port, flags = []) {
   return { ...server, name, stop: () => docker("rm", "-f", name) };
 }
 
-/** Starts the built jar from this checkout as an ordinary process, as the README does. */
-export async function startCurrent(port) {
-  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
-  const child = spawn("java", ["-jar", `${root}/faas-platform/target/faas-0.0.1-SNAPSHOT.jar`,
-    `--server.port=${port}`], { stdio: "ignore" });
-  const server = legacyClient(`http://127.0.0.1:${port}`);
+export const API_PORT = 18080;
+const PROJECT = "faas-bench";
+/** Runs docker compose for a copy of the service that is separate from any other. */
+export const compose = async (...args) =>
+  (await promisify(execFile)("docker", ["compose", "-p", PROJECT, ...args], {
+    cwd: execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(),
+    env: { ...process.env, FAAS_API_PORT: String(API_PORT) },
+  })).stdout.trim();
+export const sandboxes = async (...filters) =>
+  (await docker("ps", "--filter", `label=faas.sandbox=${PROJECT}`, "--format", "{{.Names}}", ...filters))
+    .split("\n").filter(Boolean);
+
+/** Starts this checkout with Docker Compose and empty data. */
+export async function startCurrent() {
+  await compose("down", "--volumes");
+  await compose("up", "--detach", "--build", "redis", "sandbox-image", "api", "worker");
+  const server = currentClient(`http://127.0.0.1:${API_PORT}`);
   await server.ready();
-  return { ...server, stop: () => new Promise((done) => { child.on("exit", done); child.kill(); }) };
+  return { ...server, stop: () => compose("down", "--volumes") };
+}
+
+export function currentClient(base) {
+  const stats = { refused: 0 };
+  const jobs = `${base}/api/v1/jobs`;
+  const client = {
+    stats,
+    async alive() {
+      try { return (await fetch(`${base}/api/v1/health`, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; }
+    },
+    async ready() {
+      for (let i = 0; i < 480; i++) {
+        if (await client.alive() && (await client.metrics()).workers.length) return;
+        await sleep(250);
+      }
+      throw new Error("server did not start");
+    },
+    metrics: async () => (await fetch(`${base}/api/v1/metrics`)).json(),
+    /** The idempotency key makes it safe to send again after any network error. */
+    async submit(code, timeoutSeconds) {
+      const request = { method: "POST", body: JSON.stringify({ code, timeoutSeconds }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": randomUUID() } };
+      for (let attempt = 1; ; attempt++) {
+        let res;
+        try { res = await fetch(jobs, request); } catch (e) {
+          if (attempt === 40) throw e;
+          stats.refused++;
+          await sleep(Math.min(1000, 25 * attempt));
+          continue;
+        }
+        if (res.status === 429) return null;
+        if (res.status === 503 && attempt < 40) { await sleep(500); continue; }
+        if (!res.ok) throw new Error(`submit: HTTP ${res.status}`);
+        return (await res.json()).id;
+      }
+    },
+    async get(id) {
+      const res = await fetch(`${jobs}/${id}`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`job: HTTP ${res.status}`);
+      return res.json();
+    },
+    async finished(ids) {
+      const done = new Map();
+      const todo = [...ids];
+      await Promise.all(Array.from({ length: 16 }, async () => {
+        for (let id = todo.pop(); id; id = todo.pop()) {
+          const job = await client.get(id);
+          if (job && !["QUEUED", "RUNNING"].includes(job.status)) done.set(id, { ...job, output: job.output ?? "" });
+        }
+      }));
+      return done;
+    },
+  };
+  return client;
 }
 
 /** The operations the benchmarks need, so another version can supply its own client. */

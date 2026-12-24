@@ -1,15 +1,16 @@
 import "./metrics.css";
 
 export default function MetricsPanel({ metrics }) {
+  const { COMPLETED = 0, CANCELLED = 0, ABANDONED = 0, ...failures } = metrics?.finished ?? {};
+  const failed = Object.values(failures).reduce((sum, n) => sum + n, 0);
   const items = [
-    ["Workers", metrics.workerCount],
-    ["Queue", metrics.queueSize],
-    ["Running", metrics.runningJobs],
-    ["Completed", metrics.completedJobs],
-    ["Failed", metrics.failedJobs],
-    ["Timeouts", metrics.timeouts],
-    ["Total Jobs", metrics.totalJobs],
-    ["Avg Time (ms)", metrics.avgExecutionTimeMs],
+    ["Workers", metrics?.workers.length],
+    ["Waiting", metrics?.waiting],
+    ["Running", metrics?.running],
+    ["Completed", COMPLETED],
+    ["Failed", failed],
+    ["Cancelled", CANCELLED],
+    ["Abandoned", ABANDONED],
   ];
 
   return (
@@ -17,7 +18,7 @@ export default function MetricsPanel({ metrics }) {
       {items.map(([label, value]) => (
         <div className="metric-card" key={label}>
           <span>{label}</span>
-          <strong>{value ?? 0}</strong>
+          <strong>{value ?? "-"}</strong>
         </div>
       ))}
     </div>
