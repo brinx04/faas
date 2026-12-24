@@ -1,0 +1,89 @@
+{
+ "env": {
+  "date": "2026-12-24T15:07:18.968Z",
+  "commit": "5eb6580",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 13
+ },
+ "rows": [
+  {
+   "attack": "exit",
+   "status": "no answer",
+   "outputChars": 0,
+   "output": "",
+   "error": null,
+   "serverAlive": false
+  },
+  {
+   "attack": "infinite loop",
+   "status": "TIMEOUT",
+   "outputChars": 0,
+   "output": "",
+   "error": null,
+   "serverAlive": true,
+   "cpuAfter": "100.07%",
+   "processesAfter": 35,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "fork bomb",
+   "status": "FAILED",
+   "outputChars": 0,
+   "output": "",
+   "error": "java.util.concurrent.ExecutionException: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException",
+   "serverAlive": true,
+   "cpuAfter": "0.28%",
+   "processesAfter": 255,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "memory bomb",
+   "status": "FAILED",
+   "outputChars": 0,
+   "output": "",
+   "error": "java.util.concurrent.ExecutionException: java.lang.RuntimeException: java.lang.reflect.InvocationTargetException",
+   "serverAlive": true,
+   "cpuAfter": "0.33%",
+   "processesAfter": 34,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "file read",
+   "status": "COMPLETED",
+   "outputChars": 32,
+   "output": "root:x:0:0:root:/root:/bin/bash",
+   "error": null,
+   "serverAlive": true,
+   "cpuAfter": "0.25%",
+   "processesAfter": 34,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "network call",
+   "status": "COMPLETED",
+   "outputChars": 10,
+   "output": "connected",
+   "error": null,
+   "serverAlive": true,
+   "cpuAfter": "0.21%",
+   "processesAfter": 34,
+   "nextJobCompleted": true
+  },
+  {
+   "attack": "huge output",
+   "status": "COMPLETED",
+   "outputChars": 41943040,
+   "output": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "error": null,
+   "serverAlive": true,
+   "cpuAfter": "0.38%",
+   "processesAfter": 34,
+   "nextJobCompleted": true
+  }
+ ]
+}

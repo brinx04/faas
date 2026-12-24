@@ -1,0 +1,155 @@
+{
+ "env": {
+  "date": "2026-12-24T15:09:38.648Z",
+  "commit": "5eb6580",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+  "logicalCpus": 20,
+  "hostMemoryGb": 15.6,
+  "os": "Windows_NT 10.0.26300",
+  "docker": "29.10.1",
+  "dockerMemoryGb": 7.6,
+  "otherContainersRunning": 13
+ },
+ "rows": [
+  {
+   "trial": 2,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5417
+  },
+  {
+   "trial": 1,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5639
+  },
+  {
+   "trial": 3,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4687
+  },
+  {
+   "trial": 4,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4717
+  },
+  {
+   "trial": 5,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5314
+  },
+  {
+   "trial": 6,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5037
+  },
+  {
+   "trial": 7,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4786
+  },
+  {
+   "trial": 8,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4993
+  },
+  {
+   "trial": 9,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 7796
+  },
+  {
+   "trial": 10,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 7003
+  },
+  {
+   "trial": 11,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5181
+  },
+  {
+   "trial": 12,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4787
+  },
+  {
+   "trial": 13,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5378
+  },
+  {
+   "trial": 14,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5451
+  },
+  {
+   "trial": 15,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4962
+  },
+  {
+   "trial": 16,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4726
+  },
+  {
+   "trial": 17,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5906
+  },
+  {
+   "trial": 18,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 6080
+  },
+  {
+   "trial": 19,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 4950
+  },
+  {
+   "trial": 20,
+   "accepted": 10,
+   "finishedBeforeKill": 4,
+   "knownAfterRestart": 0,
+   "restartMs": 5018
+  }
+ ]
+}
