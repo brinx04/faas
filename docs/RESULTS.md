@@ -87,7 +87,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 ### Notes on the measurements
 
-- An earlier crash run with four trials in parallel stopped with an error I did not capture, so its data was discarded. The 20 trials above are one complete run.
+- An earlier crash run with four trials in parallel stopped with an error that was not captured, so its data was discarded. The 20 trials above are one complete run.
 - Early load runs also aborted, once on a refused connection and once on `/jobs` returning 500. The script now retries refused connections (0 in the run above) and records broken listings.
 
 ## Isolated jobs: attacks again
@@ -108,6 +108,19 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 A job that calls `System.exit(0)` counts as COMPLETED, because that is a normal way for a program to end. `JobIsolationTests` checks separately that a job cannot see the server's files, user or environment.
 
 Speed at 1 to 100 clients is in the short comparison at the end. A first attempt was thrown away: the benchmark's copy of this version failed every job because of Windows line endings, and the run was stopped when the computer ran low on memory.
+
+## Faults found in the first isolated version
+
+One-off checks on `cb569d4`, 24 December 2026. They show that a fault existed, not how often it happens. All are fixed, with tests.
+
+| Fault | What was seen |
+|---|---|
+| Honest jobs timed out, because the limit included starting the container and compiling | 11 of 40 hello-world jobs sent together with a 3 s limit |
+| Containers were left behind when the limit passed while Docker was still creating them | 10 of 12 jobs with a 0 s limit |
+| A kernel memory kill was reported as "exit code 9" | `OOMKilled=true` with exit code 9 |
+| Any `timeout` was accepted | `1e15`, `0` and `-1` all got HTTP 200 |
+| A long line that failed to compile was reported as too much output | 30,000 statements on one line |
+| The unlocked job list lost jobs, also in the original code | 11, 385 and 3,684 of 8,000 jobs lost in three trials of the original |
 
 ## Redis version: faults, crashes and overload
 
@@ -157,7 +170,7 @@ These runs were made before one later fix, which stops a worker that gave a job 
 **One 20-second run per row, so treat small differences as noise.** The full comparison, five runs of 60 seconds, comes with the final design.
 
 - **Measured:** 24 December 2026, `a6a4144, 6764b86`. "Isolated" is `a6a4144`: one process with jobs in memory. "Redis" is the Compose setup, with every change written to disk.
-- **Conditions:** no other containers running, versions alternated, 4 jobs at a time in both. The computer was short of memory during the session.
+- **Conditions:** no other containers running, versions alternated, 4 jobs at a time in both. The computer was short of memory during the runs.
 - **How:** `node bench/load.mjs --version=isolated,current --levels=1,10 --seconds=20 --runs=1`, then the same with `--levels=50,100`. Raw data in `short-isolated-current.json`.
 
 | Clients | Version | Correct / sent | Correct jobs/min | p50 ms | p95 ms | Median wait in queue, ms |

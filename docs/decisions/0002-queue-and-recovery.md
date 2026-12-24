@@ -15,7 +15,7 @@ Jobs and results lived in the server's memory. A restart lost all of them, and n
 - **Redis writes to disk before it answers** (`appendfsync always`) and never evicts. The speed cost of this has not been measured.
 
 ## Storage
-Added after a review found that Redis could fill up: results were kept for 24 hours with no limit on their total size, and a full Redis also stopped workers from saving results and renewing leases.
+Added because Redis could fill up: results were kept for 24 hours with no limit on their total size, and a full Redis also stopped workers from saving results and renewing leases.
 
 - **Finished jobs are deleted, oldest first,** after 1 hour, or sooner if together they use more than 40% of Redis's memory limit. A job, its idempotency key and its place in every list go together.
 - **New work is refused at 75%.** The rest is room for the results of jobs already accepted.
