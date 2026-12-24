@@ -15,12 +15,34 @@ final class SandboxContainers {
         }
     }
 
+    static List<String> names() throws Exception {
+        return docker("ps", "--all", "--filter", "label=faas.sandbox=faas-test", "--format", "{{.Names}}")
+                .lines().toList();
+    }
+
+    static boolean isRunning(String name) throws Exception {
+        return docker("ps", "--filter", "name=" + name, "--format", "{{.Names}}").contains(name);
+    }
+
+    /** A container like the ones a worker makes, which waits for source code that never comes. */
+    static String startEndless(String worker) throws Exception {
+        String name = "faas." + worker + "." + java.util.UUID.randomUUID();
+        docker("run", "--detach", "--interactive", "--name", name, "--label", "faas.sandbox=faas-test", "faas-sandbox", "120");
+        return name;
+    }
+
+    private static String docker(String... args) throws Exception {
+        List<String> command = new java.util.ArrayList<>(List.of("docker"));
+        command.addAll(List.of(args));
+        Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        return new String(process.getInputStream().readAllBytes());
+    }
+
     static List<String> existing() throws Exception {
         // Removal finishes just after the result is stored, so allow it a moment.
         List<String> names = List.of();
         for (int i = 0; i < 40; i++) {
-            Process process = new ProcessBuilder("docker", "ps", "--all", "--quiet", "--filter", "label=faas.sandbox=faas-test").start();
-            names = new String(process.getInputStream().readAllBytes()).lines().toList();
+            names = names();
             if (names.isEmpty()) {
                 break;
             }
