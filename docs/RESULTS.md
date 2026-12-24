@@ -107,7 +107,7 @@ At 1 concurrent, the server's own time to compile, load and run the job had a p5
 
 A job that calls `System.exit(0)` counts as COMPLETED, because that is a normal way for a program to end. `JobIsolationTests` checks separately that a job cannot see the server's files, user or environment.
 
-Speed at 1 to 1,000 concurrent jobs has not been measured for this version. A first attempt on 24 December 2026 was thrown away: the older version's benchmark setup failed every job, and the run was stopped when the computer ran low on memory.
+Speed at 1 to 100 clients is in the short comparison at the end. A first attempt was thrown away: the benchmark's copy of this version failed every job because of Windows line endings, and the run was stopped when the computer ran low on memory.
 
 ## Redis version: faults, crashes and overload
 
@@ -151,3 +151,27 @@ At the kills 56 jobs were waiting and 80 were running. The trials included jobs 
 | 1,300 jobs sent at once | 1,001 accepted, 299 refused with 429; the slowest of 20 health checks took 5 ms |
 
 These runs were made before one later fix, which stops a worker that gave a job back from changing it. That case has its own test in `JobStoreTests`.
+
+## Short comparison: isolated version and Redis version
+
+**One 20-second run per row, so treat small differences as noise.** The full comparison, five runs of 60 seconds, comes with the final design.
+
+- **Measured:** 24 December 2026, `ef107bb, 9bd4740`. "Isolated" is `ef107bb`: one process with jobs in memory. "Redis" is the Compose setup, with every change written to disk.
+- **Conditions:** no other containers running, versions alternated, 4 jobs at a time in both. The computer was short of memory during the session.
+- **How:** `node bench/load.mjs --version=isolated,current --levels=1,10 --seconds=20 --runs=1`, then the same with `--levels=50,100`. Raw data in `short-isolated-current.json`.
+
+| Clients | Version | Correct / sent | Correct jobs/min | p50 ms | p95 ms | Median wait in queue, ms |
+|---|---|---|---|---|---|---|
+| 1 | Isolated | 21 / 21 | 60 | 929 | 1223 | 0 |
+| 1 | Redis | 23 / 23 | 66 | 840 | 1107 | 4 |
+| 10 | Isolated | 89 / 89 | 237 | 2244 | 3122 | 1162 |
+| 10 | Redis | 70 / 70 | 180 | 2977 | 5069 | 1758 |
+| 50 | Isolated | 126 / 126 | 228 | 11697 | 12802 | 10685 |
+| 50 | Redis | 118 / 118 | 204 | 12808 | 14354 | 11788 |
+| 100 | Isolated | 176 / 176 | 228 | 22916 | 25739 | 21522 |
+| 100 | Redis | 164 / 164 | 192 | 25322 | 28978 | 23817 |
+
+- **Every job was correct in both versions**, up to 100 clients.
+- **The Redis version was slower at 10 clients and above**, by 11% to 24% in correct jobs per minute. The cause has not been measured.
+- **Neither version gets faster beyond 10 clients.** With 4 jobs at a time, extra jobs only wait longer: at 100 clients the wait is more than 90% of the median time.
+- **Compiling is the largest step inside a job**, at about 380 to 590 ms. Calling a deployed function skips it.

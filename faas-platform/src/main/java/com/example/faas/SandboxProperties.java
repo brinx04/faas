@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param group marks this service's containers; workers remove leftovers only from their own group
  * @param runtime container runtime, for example {@code runsc} for gVisor; empty for Docker's default
  * @param maxOutputBytes most that is kept of stdout, and separately of stderr
+ * @param maxClassBytes most that the compiled classes of one function version may take up
  * @param startLimit how long creating and starting a container may each take; passing it is our fault, not the user's
  * @param compileLimit how long compiling may take, separate from the program's own time limit
  */
@@ -23,6 +24,7 @@ public record SandboxProperties(
         @DefaultValue("256m") String memory,
         @DefaultValue("64") int processes,
         @DefaultValue("65536") int maxOutputBytes,
+        @DefaultValue("524288") int maxClassBytes,
         @DefaultValue("30s") Duration startLimit,
         @DefaultValue("20s") Duration compileLimit) {
 }
