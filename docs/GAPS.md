@@ -27,9 +27,9 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 
 | Item | State | Evidence |
 |---|---|---|
-| 2.1 Same time window for every rate | Built, unproven | `load.mjs` now uses the full window. No valid run yet |
+| 2.1 Same time window for every rate | Built, unproven | `load.mjs` now uses the full window. Short runs only so far |
 | 2.2 Lead with correct jobs per minute | Built, unproven | Corrected in [RESULTS](RESULTS.md); the new script leads with correct jobs |
-| 2.3 Unfinished jobs beside p50 and p95 | Built, unproven | The new script counts failures as infinitely slow. No valid run yet |
+| 2.3 Unfinished jobs beside p50 and p95 | Built, unproven | The new script counts failures as infinitely slow. Short runs only so far |
 | 2.4 Runs of 60 s, five times, median and range | Missing | Runs were 5 s, three times |
 | 2.5 Steady arrival rate | Built, unproven | `--rates` sends on a fixed schedule. Not run yet |
 | 2.6 Time split by stage | Built, unproven | Every job records its create, start, compile and run times |
@@ -40,7 +40,7 @@ Found by this audit. All six are fixed; the evidence column shows how each one w
 
 | Item | State | Evidence |
 |---|---|---|
-| 3.1 Correct under load | Built, unproven | 40 of 40 correct with a 3 s limit. No 1,000-job run yet |
+| 3.1 Correct under load | Built, unproven | 100% correct at 1 to 100 clients, one run each: [RESULTS](RESULTS.md). No 1,000-job run yet |
 | 3.2 Jobs and worker state in Redis | Proven | API, worker and Redis restarts lost nothing: [RESULTS](RESULTS.md) |
 | 3.3 Worker killed, 20 trials | Proven | 180 accepted, 0 lost in 20 trials: [RESULTS](RESULTS.md) |
 | 3.4 Leftover sandboxes after a worker dies | Proven | Test in `JobIsolationTests`, and [RESULTS](RESULTS.md) |
