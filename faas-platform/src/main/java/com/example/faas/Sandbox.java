@@ -10,9 +10,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+
+import com.example.faas.SandboxResult.Timings;
+
+import jakarta.annotation.PreDestroy;
 
 /**
  * Runs one job in a new container that is thrown away afterwards.
@@ -24,191 +35,276 @@ import org.springframework.stereotype.Component;
 public class Sandbox {
 
     static final String LABEL = "faas.sandbox";
-    /** Must match Runner.COMPILE_ERROR in the sandbox image. */
-    private static final int COMPILE_ERROR = 120;
-    /** The container ends itself this long after the job's limit, in case this process has died. */
-    private static final int BACKSTOP_SECONDS = 10;
+
+    /** What the runner in the image sends before any user code runs. See Runner.java. */
+    private static final int STARTED = 'S';
+    private static final int COMPILED = 'C';
+    private static final int REJECTED = 'R';
+
+    private static final Logger log = LoggerFactory.getLogger(Sandbox.class);
 
     private final SandboxProperties limits;
+    private final ExecutorService cleanUp = Executors.newVirtualThreadPerTaskExecutor();
 
     public Sandbox(SandboxProperties limits) {
         this.limits = limits;
     }
 
-    /** The time limit covers starting the container, compiling and running. */
+    /** @param limit time for the program itself, not counting the container's start or compiling */
     public SandboxResult run(String source, Duration limit) {
         String name = "faas-job-" + UUID.randomUUID();
-        Process process;
         try {
-            process = new ProcessBuilder(command(name, limit)).start();
+            return new Attempt(name, source, limit).run();
         } catch (IOException e) {
             throw new SandboxException("Could not run the docker command", e);
-        }
-        try {
-            Capture stdout = new Capture(process.getInputStream());
-            Capture stderr = new Capture(process.getErrorStream());
-            Thread.startVirtualThread(() -> send(source, process.getOutputStream()));
-
-            CompletableFuture<?> exited = process.onExit();
-            CompletableFuture<?> overflow = CompletableFuture.anyOf(stdout.overflowed, stderr.overflowed);
-            boolean ended = waitForEither(exited, overflow, limit);
-            boolean tooMuchOutput = overflow.isDone();
-            if (!ended || tooMuchOutput) {
-                remove(name);
-                process.destroyForcibly();
-                return tooMuchOutput
-                        ? outputLimitExceeded(stdout)
-                        : new SandboxResult(JobStatus.TIMEOUT, stdout.text(),
-                                withReason("Time limit of " + limit.toSeconds() + " s exceeded", stderr.text()));
-            }
-            stdout.finish();
-            stderr.finish();
-            // The last output may arrive after the exit does.
-            if (overflow.isDone()) {
-                return outputLimitExceeded(stdout);
-            }
-            return result(name, process.exitValue(), stdout, stderr);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SandboxException("Interrupted while running a job", e);
         } finally {
-            process.destroyForcibly();
-            Thread.startVirtualThread(() -> remove(name));
+            cleanUp.submit(() -> remove(name));
         }
     }
 
-    private List<String> command(String name, Duration limit) {
-        List<String> command = new ArrayList<>(List.of("docker", "run", "--interactive", "--pull", "never",
-                "--name", name, "--label", LABEL,
-                "--network", "none",
-                "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
-                "--user", "65534:65534",
-                "--cap-drop", "ALL",
-                "--security-opt", "no-new-privileges",
-                "--ipc", "none",
-                "--cpus", limits.cpus(),
-                "--memory", limits.memory(), "--memory-swap", limits.memory(),
-                "--pids-limit", String.valueOf(limits.processes()),
-                "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
-                // Otherwise Docker would also write all output to the host's disk.
-                "--log-driver", "none"));
-        if (!limits.runtime().isBlank()) {
-            command.addAll(List.of("--runtime", limits.runtime()));
-        }
-        command.addAll(List.of(limits.image(), String.valueOf(limit.toSeconds() + BACKSTOP_SECONDS)));
-        return command;
-    }
+    private final class Attempt {
+        private final String name;
+        private final String source;
+        private final Duration limit;
+        private final long[] stageEnds = new long[5];
+        private int stages;
+        private Capture stdout;
+        private Capture stderr;
 
-    private SandboxResult result(String name, int exitCode, Capture stdout, Capture stderr) throws InterruptedException {
-        // Docker uses 125-127 for its own failures and 137 for any kill, but a program can
-        // also exit with those numbers. Only Docker's record of the container tells them apart.
-        if (exitCode >= 125 && exitCode <= 127 || exitCode == 137) {
-            String[] state = inspect(name);
-            if (state == null || state[0].startsWith("0001-")) {
+        Attempt(String name, String source, Duration limit) {
+            this.name = name;
+            this.source = source;
+            this.limit = limit;
+        }
+
+        SandboxResult run() throws IOException, InterruptedException {
+            stageDone();
+            // Creating is a separate step that is always waited for, so that the clean-up
+            // can never run before there is a container to remove.
+            create();
+            stageDone();
+
+            Process process = new ProcessBuilder("docker", "start", "--attach", "--interactive", name).start();
+            try {
+                stdout = new Capture(process.getInputStream(), 2);
+                stderr = new Capture(process.getErrorStream(), 0);
+                return follow(process);
+            } finally {
+                process.destroyForcibly();
+            }
+        }
+
+        private SandboxResult follow(Process process) throws IOException, InterruptedException {
+            if (within(limits.startLimit(), stdout.signals.get(0)) != STARTED) {
+                stderr.finish();
                 throw new SandboxException("The container did not start: " + stderr.text().strip(), null);
             }
-            if (Boolean.parseBoolean(state[1])) {
-                return failed("Memory limit of " + limits.memory() + " exceeded", stdout, stderr);
+            stageDone();
+
+            Thread.startVirtualThread(() -> send(process.getOutputStream()));
+            int compiled = within(limits.compileLimit(), stdout.signals.get(1));
+            stageDone();
+            if (compiled == NOTHING_YET) {
+                return result(JobStatus.FAILED, "Compiling took longer than " + limits.compileLimit().toSeconds() + " s");
+            }
+            if (compiled == REJECTED) {
+                stderr.finish();
+                return result(JobStatus.FAILED, withStderr("Compilation failed"));
+            }
+            if (compiled != COMPILED) {
+                if (killedForMemory()) {
+                    return result(JobStatus.FAILED, "Memory limit of " + limits.memory() + " exceeded while compiling");
+                }
+                throw new SandboxException("The container ended while compiling: " + stderr.text().strip(), null);
+            }
+
+            CompletableFuture<Void> overflow = new CompletableFuture<>();
+            stdout.overflowed.thenRun(() -> overflow.complete(null));
+            stderr.overflowed.thenRun(() -> overflow.complete(null));
+            boolean ended = within(limit, CompletableFuture.anyOf(process.onExit(), overflow).thenApply(x -> 0)) == 0;
+            if (ended && !overflow.isDone()) {
+                stdout.finish();
+                stderr.finish();
+            }
+            stageDone();
+            if (overflow.isDone()) {
+                // stderr is left out: closing a stream early makes the docker command complain there.
+                return result(JobStatus.FAILED, "Output limit of " + limits.maxOutputBytes() + " bytes exceeded");
+            }
+            if (!ended) {
+                return result(JobStatus.TIMEOUT, withStderr("Time limit of " + limit.toSeconds() + " s exceeded"));
+            }
+            int exitCode = process.exitValue();
+            if (exitCode == 0) {
+                return result(JobStatus.COMPLETED, stderr.text().isEmpty() ? null : stderr.text());
+            }
+            // A kernel memory kill has no exit code of its own, so ask Docker about every failure.
+            return result(JobStatus.FAILED, killedForMemory()
+                    ? "Memory limit of " + limits.memory() + " exceeded"
+                    : withStderr("Program ended with exit code " + exitCode));
+        }
+
+        private void create() throws IOException, InterruptedException {
+            Process process = new ProcessBuilder(createCommand()).redirectErrorStream(true).start();
+            process.getOutputStream().close();
+            if (!process.waitFor(limits.startLimit().toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                throw new SandboxException("Docker took too long to create a container", null);
+            }
+            if (process.exitValue() != 0) {
+                String message = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                throw new SandboxException("Docker could not create a container: " + message.strip(), null);
             }
         }
-        return switch (exitCode) {
-            case 0 -> new SandboxResult(JobStatus.COMPLETED, stdout.text(), stderr.text().isEmpty() ? null : stderr.text());
-            case COMPILE_ERROR -> failed("Compilation failed", stdout, stderr);
-            default -> failed("Program ended with exit code " + exitCode, stdout, stderr);
-        };
-    }
 
-    private static SandboxResult failed(String reason, Capture stdout, Capture stderr) {
-        return new SandboxResult(JobStatus.FAILED, stdout.text(), withReason(reason, stderr.text()));
-    }
-
-    /** Leaves stderr out: closing the stream early makes the docker command complain there. */
-    private SandboxResult outputLimitExceeded(Capture stdout) {
-        return new SandboxResult(JobStatus.FAILED, stdout.text(),
-                "Output limit of " + limits.maxOutputBytes() + " bytes exceeded");
-    }
-
-    private static String withReason(String reason, String stderr) {
-        return stderr.isBlank() ? reason : reason + "\n" + stderr;
-    }
-
-    private static boolean waitForEither(CompletableFuture<?> exited, CompletableFuture<?> overflow, Duration limit)
-            throws InterruptedException {
-        try {
-            CompletableFuture.anyOf(exited, overflow).get(limit.toMillis(), TimeUnit.MILLISECONDS);
-            return true;
-        } catch (java.util.concurrent.TimeoutException e) {
-            return false;
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw new SandboxException("Could not read the job's output", e);
+        private List<String> createCommand() {
+            // The container ends itself after this long, in case this process has died.
+            Duration backstop = limits.startLimit().plus(limits.compileLimit()).plus(limit).plusSeconds(10);
+            List<String> command = new ArrayList<>(List.of("docker", "create", "--interactive", "--pull", "never",
+                    "--name", name, "--label", LABEL,
+                    "--network", "none",
+                    "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m",
+                    "--user", "65534:65534",
+                    "--cap-drop", "ALL",
+                    "--security-opt", "no-new-privileges",
+                    "--ipc", "none",
+                    "--cpus", limits.cpus(),
+                    "--memory", limits.memory(), "--memory-swap", limits.memory(),
+                    "--pids-limit", String.valueOf(limits.processes()),
+                    "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
+                    // Otherwise Docker would also write all output to the host's disk.
+                    "--log-driver", "none"));
+            if (!limits.runtime().isBlank()) {
+                command.addAll(List.of("--runtime", limits.runtime()));
+            }
+            command.addAll(List.of(limits.image(), String.valueOf(backstop.toSeconds())));
+            return command;
         }
-    }
 
-    private static void send(String source, OutputStream stdin) {
-        try (stdin) {
-            stdin.write(source.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            // The container ended before reading everything; its exit code says why.
+        private void send(OutputStream stdin) {
+            try (stdin) {
+                stdin.write(source.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                // The container ended before reading everything; the missing signal shows that.
+            }
         }
-    }
 
-    /** Start time and whether the kernel killed it for memory, or null if there is no such container. */
-    private static String[] inspect(String name) throws InterruptedException {
-        try {
-            Process process = new ProcessBuilder("docker", "inspect", "--format",
-                    "{{.State.StartedAt}} {{.State.OOMKilled}}", name)
+        private boolean killedForMemory() throws IOException, InterruptedException {
+            Process process = new ProcessBuilder("docker", "inspect", "--format", "{{.State.OOMKilled}}", name)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            String text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            return process.waitFor() == 0 ? text.split(" ") : null;
-        } catch (IOException e) {
-            throw new SandboxException("Could not inspect the container", e);
+            String answer = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            process.waitFor();
+            return answer.equals("true");
+        }
+
+        private String withStderr(String reason) {
+            String text = stderr.text();
+            return text.isBlank() ? reason : reason + "\n" + text;
+        }
+
+        private void stageDone() {
+            stageEnds[stages++] = System.nanoTime();
+        }
+
+        private Long stageMillis(int stage) {
+            return stages > stage ? TimeUnit.NANOSECONDS.toMillis(stageEnds[stage] - stageEnds[stage - 1]) : null;
+        }
+
+        private SandboxResult result(JobStatus status, String error) {
+            return new SandboxResult(status, stdout.text(), error,
+                    new Timings(stageMillis(1), stageMillis(2), stageMillis(3), stageMillis(4)));
+        }
+    }
+
+    private static final int NOTHING_YET = -2;
+
+    /** The future's value, or NOTHING_YET if the time passes first. */
+    private static int within(Duration time, Future<Integer> future) throws InterruptedException {
+        try {
+            return future.get(time.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            return NOTHING_YET;
+        } catch (ExecutionException e) {
+            throw new SandboxException("Could not follow the container", e);
         }
     }
 
     private static void remove(String name) {
-        try {
-            new ProcessBuilder("docker", "rm", "--force", name)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start().waitFor(30, TimeUnit.SECONDS);
-        } catch (IOException e) {
-            // The container's own time limit still ends it.
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                Process process = new ProcessBuilder("docker", "rm", "--force", name)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                if (process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) {
+                    return;
+                }
+                Thread.sleep(1_000);
+            } catch (IOException e) {
+                log.debug("docker rm could not run", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
+        log.warn("Could not remove container {}", name);
+    }
+
+    /** Lets clean-ups that have begun finish before the process ends. */
+    @PreDestroy
+    void close() {
+        cleanUp.close();
     }
 
     /** Collects a stream up to the limit, and signals as soon as there is more than that. */
     private final class Capture {
+        static final int ENDED = -1;
+
+        /** The first bytes, which belong to the runner and not to the program; ENDED if the stream ends first. */
+        final List<CompletableFuture<Integer>> signals = new ArrayList<>();
         final CompletableFuture<Void> overflowed = new CompletableFuture<>();
         private final ByteArrayOutputStream kept = new ByteArrayOutputStream();
         private final Thread reader;
 
-        Capture(InputStream in) {
+        Capture(InputStream in, int signalCount) {
+            for (int i = 0; i < signalCount; i++) {
+                signals.add(new CompletableFuture<>());
+            }
             reader = Thread.startVirtualThread(() -> read(in));
         }
 
         private void read(InputStream in) {
             byte[] buffer = new byte[8192];
             try (in) {
+                for (CompletableFuture<Integer> signal : signals) {
+                    signal.complete(in.read());
+                }
                 for (int n; (n = in.read(buffer)) != -1;) {
-                    int room = limits.maxOutputBytes() - kept.size();
-                    kept.write(buffer, 0, Math.min(n, room));
-                    if (n > room) {
+                    if (!keep(buffer, n)) {
                         overflowed.complete(null);
                         return;
                     }
                 }
             } catch (IOException e) {
                 // Expected when the process is killed; what was read so far is kept.
+            } finally {
+                signals.forEach(signal -> signal.complete(ENDED));
             }
+        }
+
+        private synchronized boolean keep(byte[] buffer, int n) {
+            int room = limits.maxOutputBytes() - kept.size();
+            kept.write(buffer, 0, Math.min(n, room));
+            return n <= room;
         }
 
         void finish() throws InterruptedException {
             reader.join(Duration.ofSeconds(5));
         }
 
-        String text() {
+        synchronized String text() {
             return kept.toString(StandardCharsets.UTF_8);
         }
     }
