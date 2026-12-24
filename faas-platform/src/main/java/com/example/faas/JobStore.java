@@ -17,7 +17,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisServerCommands;
 import org.springframework.data.redis.core.RedisCallback;
@@ -47,13 +46,18 @@ public class JobStore {
     private static final int PREVIEW = 500;
 
     @SuppressWarnings("rawtypes")
-    private static final RedisScript<List> SUBMIT = RedisScript.of(new ClassPathResource("redis/submit.lua"), List.class);
+    private static final RedisScript<List> SUBMIT = Scripts.unlessFull("submit", List.class);
     @SuppressWarnings("rawtypes")
-    private static final RedisScript<List> TAKE = RedisScript.of(new ClassPathResource("redis/take.lua"), List.class);
-    private static final RedisScript<Long> RENEW = RedisScript.of(new ClassPathResource("redis/renew.lua"), Long.class);
-    private static final RedisScript<Long> FINISH = RedisScript.of(new ClassPathResource("redis/finish.lua"), Long.class);
-    private static final RedisScript<Long> RELEASE = RedisScript.of(new ClassPathResource("redis/release.lua"), Long.class);
-    private static final RedisScript<String> CANCEL = RedisScript.of(new ClassPathResource("redis/cancel.lua"), String.class);
+    private static final RedisScript<List> TAKE = Scripts.always("take", List.class);
+    private static final RedisScript<Long> RENEW = Scripts.always("renew", Long.class);
+    private static final RedisScript<Long> FINISH = Scripts.always("finish", Long.class);
+    private static final RedisScript<Long> RELEASE = Scripts.always("release", Long.class);
+    private static final RedisScript<String> CANCEL = Scripts.always("cancel", String.class);
+
+    @SuppressWarnings("rawtypes")
+    private static final RedisScript<List> STORAGE = Scripts.always("storage", List.class);
+    private static final RedisScript<Long> TRIM = Scripts.always("trim", Long.class);
+    private static final RedisScript<Long> REPORT = Scripts.always("report", Long.class);
 
     private final StringRedisTemplate redis;
     private final JobLimits limits;
@@ -93,11 +97,12 @@ public class JobStore {
         List<?> reply = redis.execute(SUBMIT, List.of(), UUID.randomUUID().toString(), String.valueOf(timeoutSeconds),
                 String.valueOf(limits.queueCapacity()), idempotencyKey == null ? "" : idempotencyKey,
                 sha256(String.join("\n", kind.name(), function, version, String.valueOf(timeoutSeconds), content)),
-                keepSeconds(), kind.name(), content, function, version);
+                String.valueOf(limits.refuseAtPercent()), kind.name(), content, function, version);
         return switch ((String) reply.getFirst()) {
             case "ACCEPTED" -> new Submission((String) reply.get(1), true);
             case "EXISTING" -> new Submission((String) reply.get(1), false);
             case "FULL" -> throw new QueueFullException();
+            case "STORAGE_FULL" -> throw new StorageFullException();
             case "NOT_READY" -> throw new FunctionNotReadyException(function);
             default -> throw new IdempotencyMismatchException();
         };
@@ -120,7 +125,8 @@ public class JobStore {
 
     /** @return the job's status afterwards: CANCELLED, or how it had already ended; empty if unknown */
     public Optional<JobStatus> cancel(String id) {
-        String status = redis.execute(CANCEL, List.of(), id, keepSeconds());
+        String status = redis.execute(CANCEL, List.of(), id);
+        trimIfPossible();
         return "UNKNOWN".equals(status) ? Optional.empty() : Optional.of(JobStatus.valueOf(status));
     }
 
@@ -145,7 +151,7 @@ public class JobStore {
 
     public Optional<Claim> take(String workerId, Duration lease, int maxAttempts) {
         List<?> reply = redis.execute(TAKE, List.of(), workerId, String.valueOf(lease.toMillis()),
-                String.valueOf(maxAttempts), keepSeconds());
+                String.valueOf(maxAttempts));
         if (reply == null || reply.size() < 8) { // an empty reply arrives as a list holding one null
             return Optional.empty();
         }
@@ -161,7 +167,7 @@ public class JobStore {
 
     /** @return false if this attempt no longer owned the job, in which case nothing was written */
     public boolean finish(Claim claim, SandboxResult result) {
-        List<String> args = new ArrayList<>(List.of(claim.jobId(), claim.entry(), claim.attempt(), keepSeconds(),
+        List<String> args = new ArrayList<>(List.of(claim.jobId(), claim.entry(), claim.attempt(),
                 result.status().name(), "output", result.output()));
         addField(args, "error", result.error());
         addField(args, "exitCode", result.exitCode());
@@ -169,7 +175,27 @@ public class JobStore {
         addField(args, "startMs", result.timings().start());
         addField(args, "compileMs", result.timings().compile());
         addField(args, "runMs", result.timings().run());
-        return redis.execute(FINISH, List.of(), args.toArray()) == 1;
+        boolean saved = redis.execute(FINISH, List.of(), args.toArray()) == 1;
+        trimIfPossible();
+        return saved;
+    }
+
+    /** Deletes finished jobs that are too old, or the oldest ones if together they take up too much room. */
+    public void trim() {
+        long deleted;
+        do {
+            deleted = redis.execute(TRIM, List.of(), String.valueOf(limits.keepFinished().toMillis()),
+                    String.valueOf(limits.finishedPercent()));
+        } while (deleted == 200);
+    }
+
+    /** For use after a change that has already been saved, and must not look as if it failed. */
+    private void trimIfPossible() {
+        try {
+            trim();
+        } catch (DataAccessException e) {
+            // Trimmer does this again within seconds.
+        }
     }
 
     /** Puts a job back at once because this worker is stopping. */
@@ -186,10 +212,7 @@ public class JobStore {
             redis.delete("faas:worker:" + workerId);
             return;
         }
-        redis.opsForHash().putAll("faas:worker:" + workerId,
-                Map.of("slots", String.valueOf(slots), "running", String.valueOf(running)));
-        redis.expire("faas:worker:" + workerId, Duration.ofHours(1));
-        redis.opsForZSet().add(WORKERS, workerId, now());
+        redis.execute(REPORT, List.of(), workerId, String.valueOf(slots), String.valueOf(running));
     }
 
     public Set<String> workersSeenWithin(Duration time) {
@@ -202,7 +225,21 @@ public class JobStore {
     public record WorkerView(String id, int slots, int running) {
     }
 
-    public record Metrics(long waiting, long running, Map<String, Long> finished, List<WorkerView> workers) {
+    public record Metrics(long waiting, long running, Map<String, Long> finished, List<WorkerView> workers,
+            Storage storage) {
+    }
+
+    /**
+     * @param maxBytes 0 if Redis has no limit
+     * @param finishedBytes the part used by finished jobs
+     * @param acceptingWork false once so much is used that new jobs are refused
+     */
+    public record Storage(long usedBytes, long maxBytes, long finishedBytes, boolean acceptingWork) {
+    }
+
+    public Storage storage() {
+        List<?> reply = redis.execute(STORAGE, List.of(), String.valueOf(limits.refuseAtPercent()));
+        return new Storage((Long) reply.get(0), (Long) reply.get(1), (Long) reply.get(2), (Long) reply.get(3) == 0);
     }
 
     public Metrics metrics(Duration workerTimeout) {
@@ -221,15 +258,7 @@ public class JobStore {
                 finished.put(status.name(), Long.parseLong(totals.getOrDefault(status.name(), "0")));
             }
         }
-        return new Metrics(Math.max(0, all - running), running, finished, workers);
-    }
-
-    public boolean available() {
-        try {
-            return "PONG".equals(redis.execute((RedisCallback<String>) c -> c.ping()));
-        } catch (DataAccessException e) {
-            return false;
-        }
+        return new Metrics(Math.max(0, all - running), running, finished, workers, storage());
     }
 
     // ---- Helpers
@@ -238,11 +267,7 @@ public class JobStore {
         List<Job> jobs = new ArrayList<>();
         for (String id : ids) {
             Map<String, String> fields = redis.<String, String>opsForHash().entries("faas:job:" + id);
-            if (fields.isEmpty()) {
-                // Its time was up, so drop it from the lists too.
-                redis.opsForZSet().remove(JOBS, id);
-                redis.opsForZSet().remove(ABANDONED, id);
-            } else {
+            if (!fields.isEmpty()) { // it may have been deleted since the ids were read
                 jobs.add(toJob(fields, false));
             }
         }
@@ -285,10 +310,6 @@ public class JobStore {
     /** Redis's clock, so that machines with different clocks agree. */
     private double now() {
         return Objects.requireNonNull(redis.execute((RedisCallback<Long>) RedisServerCommands::time));
-    }
-
-    private String keepSeconds() {
-        return String.valueOf(limits.keepFinished().toSeconds());
     }
 
     private static byte[] bytes(String text) {
