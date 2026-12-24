@@ -27,6 +27,9 @@ class JobIsolationTests {
     @Autowired
     JobService service;
 
+    @Autowired
+    Sandbox sandbox;
+
     private static String program(String body) {
         return "public class Main { public static void main(String[] args) throws Exception { " + body + " } }";
     }
@@ -73,6 +76,46 @@ class JobIsolationTests {
     }
 
     @Test
+    void compileErrorOnAVeryLongLineIsStillACompileError() throws Exception {
+        Job job = run("int x = 0; " + "x++;".repeat(24_000), 20);
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getError()).startsWith("Compilation failed").contains("too large");
+    }
+
+    @Test
+    void programCannotPassItselfOffAsACompileError() throws Exception {
+        Job job = run("System.out.print(\"R\"); System.out.flush(); System.exit(120);", 20);
+        assertThat(job.getError()).startsWith("Program ended with exit code 120");
+        assertThat(job.getOutput()).isEqualTo("R");
+    }
+
+    @Test
+    void kernelMemoryKillIsReportedAsMemory() throws Exception {
+        // Empty files use kernel memory that belongs to the container, not Java heap.
+        Job job = run("for (int i = 0;; i++) new java.io.File(\"/tmp/f\" + i).createNewFile();", 40);
+        assertThat(job.getError()).startsWith("Memory limit of 256m exceeded");
+    }
+
+    @Test
+    void timeLimitCoversOnlyTheProgramItself() throws Exception {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            ids.add(service.submitJob(program("System.out.print(\"hi\");"), 1).getId());
+        }
+        for (String id : ids) {
+            assertThat(await(id).getStatus()).isEqualTo(JobStatus.COMPLETED);
+        }
+    }
+
+    @Test
+    void containersAreRemovedHoweverEarlyTheLimitPasses() throws Exception {
+        for (int i = 0; i < 12; i++) {
+            sandbox.run(program("while (true) {}"), Duration.ofMillis(1));
+        }
+        assertThat(SandboxContainers.existing()).isEmpty();
+    }
+
+    @Test
     void userExceptionKeepsItsMessage() throws Exception {
         Job job = run("throw new IllegalStateException(\"my message\");", 20);
         assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
@@ -85,7 +128,7 @@ class JobIsolationTests {
         long busy = Thread.getAllStackTraces().values().stream()
                 .filter(stack -> stack.length > 0 && stack[0].getClassName().equals("Main")).count();
         assertThat(busy).as("user code still running inside the server").isZero();
-        assertThat(SandboxContainers.running()).as("sandbox containers left behind").isEmpty();
+        assertThat(SandboxContainers.existing()).as("sandbox containers left behind").isEmpty();
     }
 
     @Test
@@ -124,7 +167,7 @@ class JobIsolationTests {
     void forkBombIsCapped() throws Exception {
         Job job = run("for (int i = 0; i < 3000; i++) new ProcessBuilder(\"sleep\", \"60\").start(); System.out.print(\"started all\");", 20);
         assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
-        assertThat(SandboxContainers.running()).isEmpty();
+        assertThat(SandboxContainers.existing()).isEmpty();
     }
 
     /** Before isolation this ended the whole test process. */

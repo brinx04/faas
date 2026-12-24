@@ -2,7 +2,7 @@ package com.example.faas;
 
 import java.util.List;
 
-/** Asks Docker which sandbox containers exist, independently of the code under test. */
+/** Asks Docker which sandbox containers exist in any state, independently of the code under test. */
 final class SandboxContainers {
 
     private SandboxContainers() {
@@ -15,11 +15,11 @@ final class SandboxContainers {
         }
     }
 
-    static List<String> running() throws Exception {
+    static List<String> existing() throws Exception {
         // Removal finishes just after the result is stored, so allow it a moment.
         List<String> names = List.of();
-        for (int i = 0; i < 20; i++) {
-            Process process = new ProcessBuilder("docker", "ps", "-q", "--filter", "label=faas.sandbox").start();
+        for (int i = 0; i < 40; i++) {
+            Process process = new ProcessBuilder("docker", "ps", "--all", "--quiet", "--filter", "label=faas.sandbox").start();
             names = new String(process.getInputStream().readAllBytes()).lines().toList();
             if (names.isEmpty()) {
                 break;
