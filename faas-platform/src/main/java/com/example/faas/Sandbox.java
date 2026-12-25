@@ -113,7 +113,7 @@ public class Sandbox {
     public void removeOrphans(String workerId, Set<String> liveWorkers) {
         String listing;
         try {
-            Process process = new ProcessBuilder("docker", "ps", "--all", "--no-trunc",
+            Process process = new ProcessBuilder(limits.docker(), "ps", "--all", "--no-trunc",
                     "--filter", "label=" + GROUP_LABEL + "=" + limits.group(),
                     "--format", "{{.Names}}")
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -155,7 +155,7 @@ public class Sandbox {
             create();
             stageDone();
 
-            Process process = new ProcessBuilder("docker", "start", "--attach", "--interactive", name).start();
+            Process process = new ProcessBuilder(limits.docker(), "start", "--attach", "--interactive", name).start();
             try {
                 stdout = new Capture(process.getInputStream(), 2, task.binary() ? limits.maxClassBytes() : limits.maxOutputBytes());
                 stderr = new Capture(process.getErrorStream(), 0, limits.maxOutputBytes());
@@ -247,7 +247,7 @@ public class Sandbox {
         private List<String> createCommand() {
             // The container ends itself after this long, in case this process has died.
             Duration backstop = limits.startLimit().plus(limits.compileLimit()).plus(limit).plusSeconds(10);
-            List<String> command = new ArrayList<>(List.of("docker", "create", "--interactive", "--pull", "never",
+            List<String> command = new ArrayList<>(List.of(limits.docker(), "create", "--interactive", "--pull", "never",
                     "--name", name,
                     "--label", GROUP_LABEL + "=" + limits.group(),
                     "--network", "none",
@@ -278,7 +278,7 @@ public class Sandbox {
         }
 
         private boolean killedForMemory() throws IOException, InterruptedException {
-            Process process = new ProcessBuilder("docker", "inspect", "--format", "{{.State.OOMKilled}}", name)
+            Process process = new ProcessBuilder(limits.docker(), "inspect", "--format", "{{.State.OOMKilled}}", name)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             String answer = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             if (process.waitFor() != 0) {
@@ -320,10 +320,10 @@ public class Sandbox {
         }
     }
 
-    private static boolean remove(String name) {
+    private boolean remove(String name) {
         for (int attempt = 1; attempt <= 3; attempt++) {
             try {
-                Process process = new ProcessBuilder("docker", "rm", "--force", name)
+                Process process = new ProcessBuilder(limits.docker(), "rm", "--force", name)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                         .redirectError(ProcessBuilder.Redirect.DISCARD).start();
                 if (process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) {

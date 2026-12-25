@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Limits applied to every job. They are set by whoever runs the service, never by a request.
  *
+ * @param docker the docker command
  * @param group marks this service's containers; workers remove leftovers only from their own group
  * @param runtime container runtime, for example {@code runsc} for gVisor; empty for Docker's default
  * @param maxOutputBytes most that is kept of stdout, and separately of stderr
@@ -18,6 +19,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("faas.sandbox")
 public record SandboxProperties(
         @DefaultValue("faas-sandbox") String image,
+        @DefaultValue("docker") String docker,
         @DefaultValue("faas") String group,
         @DefaultValue("") String runtime,
         @DefaultValue("1") String cpus,

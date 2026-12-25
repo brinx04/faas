@@ -1,7 +1,7 @@
 // Shared helpers for the benchmark scripts. Needs Node 20+, git and Docker.
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { promisify } from "node:util";
 
@@ -62,6 +62,7 @@ let settings = {};
 /** Runs docker compose for a copy of the service that is separate from any other. */
 export const compose = async (...args) =>
   (await promisify(execFile)("docker", ["compose", "-p", PROJECT, ...args], {
+    maxBuffer: 1 << 28,
     cwd: execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(),
     // One key does all the work in these tests, so it may use the whole queue and every slot.
     env: { FAAS_ACTIVE_PER_KEY: "1000", FAAS_IN_QUEUE_PER_KEY: process.env.FAAS_WORKER_SLOTS ?? "4",
@@ -105,10 +106,17 @@ export async function whileMemoryLasts(work, gb = 4) {
   try { return { ...await Promise.race([work(), low]), leastFreeGb: +least.toFixed(2) }; } finally { clearInterval(timer); }
 }
 
-/** Prints the results so far, or keeps them in a file, so that a stopped test loses nothing. */
-export const saver = (file) => (results, last = false) => {
-  if (file) writeFileSync(file, JSON.stringify(results));
-  else if (last) console.log(JSON.stringify(results));
+let workerLog;
+/**
+ * Prints the results so far, or keeps them in a file, so that a stopped test loses nothing.
+ * With a file, the worker's log of every run goes next to it.
+ */
+export const saver = (file) => {
+  workerLog = file?.replace(/(\.json)?$/, "-worker.log");
+  return (results, last = false) => {
+    if (file) writeFileSync(file, JSON.stringify(results));
+    else if (last) console.log(JSON.stringify(results));
+  };
 };
 
 /** Starts this checkout with Docker Compose and empty data. */
@@ -118,7 +126,10 @@ export async function startCurrent(only = {}) {
   await compose("up", "--detach", "--build", "redis", "sandbox-image", "api", "worker");
   const server = currentClient(`http://127.0.0.1:${API_PORT}`, await addKey("bench"));
   await server.ready();
-  return { ...server, stop: () => compose("down", "--volumes") };
+  return { ...server, async stop() {
+    if (workerLog) appendFileSync(workerLog, `=== ${new Date().toISOString()}\n${await compose("logs", "--no-color", "--no-log-prefix", "worker")}\n`);
+    await compose("down", "--volumes");
+  } };
 }
 
 export function currentClient(base, key) {

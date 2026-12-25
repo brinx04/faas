@@ -89,6 +89,7 @@ async function drive(server, test, seconds) {
       if (job.result === null) { job.refused = true; return; }
       if (job.result.status !== "QUEUED" && job.result.status !== "RUNNING") job.finished = performance.now();
       job.expected = JSON.stringify([text]);
+      job.id = job.result.id;
       job.result.output = JSON.stringify(job.result.result);
       return;
     }
@@ -127,13 +128,29 @@ async function drive(server, test, seconds) {
   polling = false;
   await poller;
 
+  // Calls the API stopped waiting for. What became of them is recorded, but they still count as failures.
+  const unanswered = [];
+  if (CALLS) {
+    for (const job of jobs.filter((j) => j.id && j.finished === undefined)) {
+      let later;
+      for (let i = 0; i < 120; i++) {
+        later = await server.get(job.id);
+        if (!later || !["QUEUED", "RUNNING"].includes(later.status)) break;
+        await sleep(500);
+      }
+      unanswered.push({ call: jobs.indexOf(job), id: job.id, status: later?.status ?? "UNKNOWN", attempts: later?.attempts,
+        submittedAt: later?.submittedAt, finishedAt: later?.finishedAt, correct: later?.output === job.expected });
+    }
+  }
+
   // The original server marks a job COMPLETED just before storing its output, so look again.
   let final = new Map();
   for (let i = 0; i < 10 && !final.size && jobs.some((j) => j.finished); i++) {
     try { final = await server.finished(jobs.filter((j) => j.id).map((j) => j.id)); } catch { listErrors++; await sleep(500); }
   }
   for (const job of jobs) {
-    const result = final.get(job.id) ?? job.result;
+    // A call is judged by the answer it got, and only its times are looked up.
+    const result = CALLS ? { ...job.result, timings: final.get(job.id)?.timings } : final.get(job.id) ?? job.result;
     job.correct = job.finished !== undefined && result.status === "COMPLETED" && result.output === job.expected;
     job.result = result;
   }
@@ -147,7 +164,7 @@ async function drive(server, test, seconds) {
   const finite = (ms) => (Number.isFinite(ms) ? ms : null);
   const statuses = {};
   for (const j of jobs) {
-    const s = j.refused ? "REFUSED" : j.problem ?? (j.finished === undefined ? "UNFINISHED" : j.result.status);
+    const s = j.refused ? "REFUSED" : j.problem ?? (j.finished === undefined ? (CALLS ? "NOT_ANSWERED_IN_TIME" : "UNFINISHED") : j.result.status);
     statuses[s] = (statuses[s] ?? 0) + 1;
   }
   const stage = (pick) => percentile(jobs.filter((j) => j.correct).map((j) => pick(j.result))
@@ -166,6 +183,12 @@ async function drive(server, test, seconds) {
       create: stage((r) => r.timings?.create), start: stage((r) => r.timings?.start),
       compile: stage((r) => r.timings?.compile), run: stage((r) => r.timings?.run),
     },
+    // How long Docker took, slowest included, to compare with the worker's limit for each step.
+    startTimes: Object.fromEntries(["create", "start"].map((step) => {
+      const ms = jobs.map((j) => j.result?.timings?.[step]).filter(Number.isFinite);
+      return [step, { count: ms.length, p50: percentile(ms, 50), p99: percentile(ms, 99), max: percentile(ms, 100) }];
+    })),
+    ...(CALLS && { unanswered }),
     slotTime: slotTime(jobs.map((j) => j.result).filter((r) => r?.startedAt && r.finishedAt), seconds * 1000, server.slots),
     listErrors, refusedConnections: server.stats.refused,
     latenciesMs: latencies.map((ms) => (Number.isFinite(ms) ? Math.round(ms) : null)),
@@ -199,7 +222,8 @@ async function measure(version, test, run, seconds, extra = {}) {
     const row = { version, test: test.name, run, ...extra, ...await whileMemoryLasts(async () => {
       if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
       for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
-      return drive(server, test, seconds);
+      const row = await drive(server, test, seconds);
+      return { ...row, sandboxRetries: (await server.metrics?.())?.sandboxRetries };
     }) };
     rows.push(row);
     console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
