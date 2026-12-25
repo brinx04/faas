@@ -37,7 +37,7 @@ Everything except `/api/v1/health` needs a key. Each key belongs to a name, and 
 | Limit per name | Default |
 |---|---|
 | Waiting and running jobs | 100 |
-| Jobs running or next in line; the rest wait behind other callers | 4 |
+| Jobs running or next in line; the rest wait behind other callers | 3, one fewer than the worker slots |
 | Function versions | 20 |
 | Storage for finished jobs | 10% of Redis |
 
@@ -78,7 +78,7 @@ The reasoning and the known weaknesses are in [docs/decisions/0001-job-isolation
 
 ## Known limits
 
-- **One caller can delay another.** A single key can hold every worker slot. In the attack tests this made another caller's job wait up to 21 seconds.
+- **Callers can still delay each other.** One key always leaves a worker slot free, but two busy keys together can fill every slot.
 - **It is a single-machine setup.** There is one Redis, and losing its disk loses the jobs. A power cut has not been tested.
 - **Speed is only roughly known.** The comparison in the results is one short run per row, and the reason the Redis version was slower has not been measured. No steady arrival rate or run of 1,000 correct jobs has been measured either.
 - **gVisor is untested.** A setting for it exists, but it has never been run.

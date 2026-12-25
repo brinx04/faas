@@ -25,9 +25,9 @@ services:
     build: { context: faas-platform, target: api }
     environment:
       SPRING_DATA_REDIS_HOST: redis
-      # Limits per API key. For one caller to use every slot, the second must be at least the number of slots.
+      # Limits per API key. Keep the second below the number of worker slots, so one key cannot hold them all.
       FAAS_JOBS_ACTIVEPERKEY: ${FAAS_ACTIVE_PER_KEY:-100}
-      FAAS_JOBS_INQUEUEPERKEY: ${FAAS_IN_QUEUE_PER_KEY:-4}
+      FAAS_JOBS_INQUEUEPERKEY: ${FAAS_IN_QUEUE_PER_KEY:-3}
     ports: ["127.0.0.1:${FAAS_API_PORT:-8080}:8080"]
     depends_on:
       redis: { condition: service_healthy }

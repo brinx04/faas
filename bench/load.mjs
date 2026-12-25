@@ -4,6 +4,7 @@
 //   node bench/load.mjs --version=legacy,isolated,current     alternates the versions, run by run
 //   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
 //   node bench/load.mjs --version=current --burst=1000
+//   node bench/load.mjs --version=current --rates=2,4 --kind=call    calls a deployed function instead
 //
 // Rules, the same for every version:
 // - Correct means COMPLETED with exactly the unique text that job printed.
@@ -27,6 +28,7 @@ const TESTS = [
   ...numbers(options.rates).map((rate) => ({ name: `${rate} per second`, rate })),
   ...numbers(options.burst).map((burst) => ({ name: `${burst} at once`, burst })),
 ];
+const CALLS = options.kind === "call"; // only for versions that have functions
 const POLL_MS = 20;
 const SLOTS = Number(process.env.FAAS_WORKER_SLOTS ?? 4);
 const WARM_UP_JOBS = 5;
@@ -80,6 +82,14 @@ async function drive(server, test, seconds) {
     const text = `job-${++serial}`;
     const job = { due, expected: `${text}\n` };
     jobs.push(job);
+    if (CALLS) {
+      try { job.result = await server.call("bench", text); } catch (e) { job.result = { status: e.message.slice(0, 60) }; }
+      if (job.result === null) { job.refused = true; return; }
+      if (job.result.status !== "QUEUED" && job.result.status !== "RUNNING") job.finished = performance.now();
+      job.expected = JSON.stringify([text]);
+      job.result.output = JSON.stringify(job.result.result);
+      return;
+    }
     const done = new Promise((resolve) => { job.resolve = resolve; });
     const id = await server.submit(program(`System.out.println("${text}");`), 30);
     if (id === null) { job.refused = true; return; }
@@ -165,7 +175,10 @@ if (VERSIONS.includes("legacy")) buildLegacy();
 if (VERSIONS.includes("isolated")) buildIsolated();
 const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   isolated: () => startIsolated("faas-bench-isolated", 18202),
+  // One key with the limit raised, so this is what the whole service can do.
   current: startCurrent,
+  // One key with the default limit, which leaves a slot free for other keys.
+  shipped: () => startCurrent({ FAAS_IN_QUEUE_PER_KEY: String(SLOTS - 1) }),
   // The same, but Redis writes to disk once a second instead of before every answer.
   everysec: () => startCurrent({ FAAS_REDIS_FSYNC: "everysec" }) };
 const env = await environment(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()).join(", "));
@@ -178,6 +191,7 @@ for (const test of TESTS) {
       const server = await start[version]();
       let freeGb;
       try {
+        if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
         for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
         freeGb = requireFreeMemory();
         const row = { version, test: test.name, run, freeGb, ...await drive(server, test, SECONDS) };

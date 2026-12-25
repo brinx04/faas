@@ -43,6 +43,18 @@ jobs:
           node-version: "24"
       - run: node bench/attacks.mjs 10
 
+  # Checks that the benchmark scripts still work. The numbers are printed, not judged.
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node bench/fairness.mjs 1 30 > /dev/null
+      - run: node bench/load.mjs --version=current,shipped --levels=4 --seconds=10 --runs=1 > /dev/null
+      - run: node bench/load.mjs --version=current --rates=1 --kind=call --seconds=10 --runs=1 > /dev/null
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

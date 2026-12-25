@@ -13,6 +13,10 @@ export const docker = async (...args) => (await promisify(execFile)("docker", ar
 export const program = (body) =>
   `public class Main { public static void main(String[] args) throws Exception { ${body} } }`;
 
+/** Working out one common type for these 500 values keeps the compiler busy for more than 30 seconds. */
+export const slowCompile = `import java.util.*; public class Main { static <K, V> Map.Entry<K, V> e(K k, V v) { return null; } static <T> List<T> l(T... t) { return null; }
+    public static void main(String[] a) { String s = ""; Object o = l(${Array.from({ length: 500 }, (_, i) => ["e(1,s)", "e(s,1)", "e(1L,s)", "e(s,1.0)"][i % 4]).join(",")}); } }`;
+
 // autocrlf off: `git archive` would otherwise write Windows line endings into Linux scripts.
 const git = (...a) => execFileSync("git", ["-c", "core.autocrlf=false", ...a], { maxBuffer: 1 << 28 });
 
@@ -53,13 +57,14 @@ export async function startLegacy(name, port, flags = []) {
 
 export const API_PORT = 18080;
 const PROJECT = "faas-bench";
+let settings = {};
 /** Runs docker compose for a copy of the service that is separate from any other. */
 export const compose = async (...args) =>
   (await promisify(execFile)("docker", ["compose", "-p", PROJECT, ...args], {
     cwd: execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(),
     // One key does all the work in these tests, so it may use the whole queue and every slot.
     env: { FAAS_ACTIVE_PER_KEY: "1000", FAAS_IN_QUEUE_PER_KEY: process.env.FAAS_WORKER_SLOTS ?? "4",
-      ...process.env, FAAS_API_PORT: String(API_PORT) },
+      ...process.env, ...settings, FAAS_API_PORT: String(API_PORT) },
   })).stdout.trim();
 export const sandboxes = async (...filters) =>
   (await docker("ps", "--filter", `label=faas.sandbox=${PROJECT}`, "--format", "{{.Names}}", ...filters))
@@ -81,9 +86,8 @@ export function requireFreeMemory(gb = 4) {
 }
 
 /** Starts this checkout with Docker Compose and empty data. */
-export async function startCurrent(settings = {}) {
-  for (const name of ["FAAS_REDIS_FSYNC"]) delete process.env[name];
-  Object.assign(process.env, settings);
+export async function startCurrent(only = {}) {
+  settings = only;
   await compose("down", "--volumes");
   await compose("up", "--detach", "--build", "redis", "sandbox-image", "api", "worker");
   const server = currentClient(`http://127.0.0.1:${API_PORT}`, await addKey("bench"));
@@ -130,6 +134,27 @@ export function currentClient(base, key) {
       const res = await fetch(`${jobs}/${id}`, { headers: auth });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`job: HTTP ${res.status}`);
+      return res.json();
+    },
+    /** Deploys a function and waits until it can be called. */
+    async deploy(name, code) {
+      const functions = `${base}/api/v1/functions`;
+      const res = await fetch(functions, { method: "POST", body: JSON.stringify({ name, code }), headers: { ...auth, "Content-Type": "application/json" } });
+      if (!res.ok) throw new Error(`deploy: HTTP ${res.status}`);
+      for (let i = 0; i < 240; i++) {
+        const [latest] = await (await fetch(`${functions}/${name}/versions`, { headers: auth })).json();
+        if (latest.status === "READY") return;
+        if (latest.status === "FAILED") throw new Error(`deploy: ${latest.error}`);
+        await sleep(250);
+      }
+      throw new Error("the function was not built");
+    },
+    /** One HTTP request that answers when the call has ended. Null if it was refused. */
+    async call(name, input) {
+      const res = await fetch(`${base}/api/v1/functions/${name}/invoke`, { method: "POST", body: JSON.stringify(input),
+        headers: { ...auth, "Content-Type": "application/json" } });
+      if (res.status === 429) return null;
+      if (!res.ok) throw new Error(`call: HTTP ${res.status}`);
       return res.json();
     },
     cancel: (id) => fetch(`${jobs}/${id}/cancel`, { method: "POST", headers: auth }),

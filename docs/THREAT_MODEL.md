@@ -44,7 +44,7 @@ caller --key--> API --> Redis <-- worker --Docker socket--> Docker --> sandbox
 - **A flaw in the Linux kernel, Docker or runc.** Sandboxes share the host's kernel, so such a flaw could let code out. That code would then be on a machine where the worker has root-like rights. gVisor would add a layer, but has not been tried here.
 - **The worker.** It holds the Docker socket, which is close to root on the host. It has no open port and passes no caller text on a command line, but a flaw in it would be serious.
 - **Several callers working together.** Limits are per key. About seven keys that each fill their share could reach the 75% line, and new work would then be refused for everyone. Give keys only to people you know.
-- **A slow neighbour.** One caller can occupy every free slot, so another caller's next job may wait for a slot, for up to the longest time limit plus start-up and compiling.
+- **Slow neighbours together.** One key may hold all slots but one. Two busy keys can still fill every slot, so a third caller's next job may wait for up to the longest time limit plus start-up and compiling. This also happens to one key if `FAAS_IN_QUEUE_PER_KEY` is not kept below the number of worker slots.
 - **CPU timing attacks** between sandboxes on the same processor.
 - **Traffic is not encrypted.** Compose opens ports only on the local machine. Anything more needs TLS in front.
 - **Requests are not rate limited.** Only stored and running work is.

@@ -12,7 +12,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param queueCapacity how many jobs may be waiting or running at once
  * @param activePerKey how many of them may belong to the owner of one API key
- * @param inQueuePerKey how many of one owner's jobs may be running or next in line; the rest wait behind other owners
+ * @param inQueuePerKey how many of one owner's jobs may be running or next in line; the rest wait behind other owners.
+ *     Keep it below the number of worker slots, so that one owner always leaves a slot for the others
  * @param versionsPerKey function versions one owner may keep; they stay until their function is deleted
  * @param keepFinished how long a finished job, and its idempotency key, can be looked up
  * @param finishedPercent share of Redis's memory limit that finished jobs may use; the oldest are deleted first
@@ -23,7 +24,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record JobLimits(
         @DefaultValue("1000") int queueCapacity,
         @DefaultValue("100") int activePerKey,
-        @DefaultValue("4") int inQueuePerKey,
+        @DefaultValue("3") int inQueuePerKey,
         @DefaultValue("20") int versionsPerKey,
         @DefaultValue("100000") int maxCodeBytes,
         @DefaultValue("100000") int maxInputBytes,
