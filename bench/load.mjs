@@ -45,7 +45,7 @@ let serial = 0;
  * - handover: the rest of the time between taking a job and recording its result
  * - gap: from recording one result to taking the next job
  */
-function slotTime(results, windowMs) {
+function slotTime(results, windowMs, slots) {
   const all = results.map((r) => ({ from: +new Date(r.startedAt), to: +new Date(r.finishedAt),
     sandbox: ["create", "start", "compile", "run"].reduce((sum, k) => sum + (r.timings?.[k] ?? 0), 0) }));
   if (all.length < 2 || !windowMs) return null;
@@ -54,7 +54,7 @@ function slotTime(results, windowMs) {
   const busy = all.reduce((sum, j) => sum + Math.max(0, Math.min(j.to, to) - j.from), 0);
   const mean = (pick) => Math.round(done.reduce((sum, j) => sum + pick(j), 0) / done.length);
   return { jobs: done.length, sandbox: mean((j) => j.sandbox), handover: mean((j) => j.to - j.from - j.sandbox),
-    gap: Math.round((SLOTS * windowMs - busy) / done.length) };
+    gap: Math.round((slots * windowMs - busy) / done.length) };
 }
 
 async function drive(server, test, seconds) {
@@ -166,7 +166,7 @@ async function drive(server, test, seconds) {
       create: stage((r) => r.timings?.create), start: stage((r) => r.timings?.start),
       compile: stage((r) => r.timings?.compile), run: stage((r) => r.timings?.run),
     },
-    slotTime: slotTime(jobs.map((j) => j.result).filter((r) => r?.startedAt && r.finishedAt), seconds * 1000),
+    slotTime: slotTime(jobs.map((j) => j.result).filter((r) => r?.startedAt && r.finishedAt), seconds * 1000, server.slots),
     listErrors, refusedConnections: server.stats.refused,
     latenciesMs: latencies.map((ms) => (Number.isFinite(ms) ? Math.round(ms) : null)),
   };
@@ -180,18 +180,21 @@ const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   isolated: () => startIsolated("faas-bench-isolated", 18202),
   // One key with the limit raised, so this is what the whole service can do.
   current: startCurrent,
+  // The same with other numbers of slots, to compare them within one test.
+  ...Object.fromEntries([4, 8, 12].map((n) => [`slots${n}`, () => startCurrent({ FAAS_WORKER_SLOTS: String(n), FAAS_IN_QUEUE_PER_KEY: String(n) })])),
   // One key with the default limit, which leaves a slot free for other keys.
   shipped: () => startCurrent({ FAAS_IN_QUEUE_PER_KEY: String(SLOTS - 1) }),
   // The same, but Redis writes to disk once a second instead of before every answer.
   everysec: () => startCurrent({ FAAS_REDIS_FSYNC: "everysec" }) };
-const env = await environment(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()).join(", "));
+const env = await environment([...new Set(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()))].join(", "));
 const rows = [];
 let problem, found;
 const save = saver(options.out);
 const results = () => ({ env, slots: SLOTS, options, ...(problem && { problem }), ...(found !== undefined && { found }), rows });
 
 async function measure(version, test, run, seconds, extra = {}) {
-  const server = await start[version]();
+  const slots = Number(/^slots(\d+)$/.exec(version)?.[1] ?? SLOTS);
+  const server = { ...await start[version](), slots };
   try {
     const row = { version, test: test.name, run, ...extra, ...await whileMemoryLasts(async () => {
       if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);

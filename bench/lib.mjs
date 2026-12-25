@@ -262,6 +262,11 @@ export async function environment(commit = BASELINE_COMMIT.slice(0, 7)) {
   return {
     date: new Date().toISOString(),
     commit,
+    ...(process.env.GITHUB_RUN_ID && {
+      runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+      runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT), job: process.env.GITHUB_JOB, checkedOut: process.env.GITHUB_SHA,
+    }),
+    loadGenerator: "on the same machine",
     cpu: os.cpus()[0].model.trim(),
     logicalCpus: os.cpus().length,
     hostMemoryGb: +(os.totalmem() / 2 ** 30).toFixed(1),
