@@ -244,3 +244,115 @@ These runs were made before one later fix, which stops a worker that gave a job 
 | After | 2 | 767 | 845 | 6 |
 
 **The cost:** a key that is alone can use only 3 slots. With 4 clients on one key for 10 seconds, it completed 264 and 258 correct jobs per minute with 4 slots, and 246 and 252 with 3. Its p95 rose from 1014 and 1040 ms to 1455 and 1339 ms. These runs are too short to give an exact cost.
+
+## Timed tests on GitHub's machines
+
+Measured on 25 December 2026 with `benchmarks.yml`, which is started by hand. **Do not compare these times with the laptop tables above.**
+
+- **The machines vary.** Each job gets its own, often with a different processor, so compare versions only between rows with the same run and machine. Those took turns on one machine.
+- **The load generator shared the machine** with the service, Redis and the sandboxes, so these are the speeds of all of them together.
+- **One key could use all 4 slots** in every test except the delay test. By default a key gets 3.
+- Each figure is the median of the 60-second runs, with the lowest and highest run in brackets. At least 13 GB of memory was free in every timed run that recorded it; the worker-kill test checked memory but did not record it.
+- Runs [1](https://github.com/brinx04/faas/actions/runs/51789094075) and [2](https://github.com/brinx04/faas/actions/runs/51789110692) are the full set, at commit `09b09f0`. Two jobs of run 2 failed before measuring, because a Maven download failed. Runs [3](https://github.com/brinx04/faas/actions/runs/51799130898) and [4](https://github.com/brinx04/faas/actions/runs/51799134834) repeat those tests at `f407306`, which has the same service code. Raw data, with the failed attempts, is in `bench/results/github/`, one folder per run.
+
+### Highest steady rate
+
+Work arrives on a fixed schedule. A rate counts only if all five runs had a p95 under 2 seconds **and** every result was correct. Time is from when a job was due until its result was seen.
+
+| Work | Run | Machine | Rate per second | Correct / sent | p50 ms | p95 ms | Counts |
+|---|---|---|---|---|---|---|---|
+| Jobs | 1 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 2.5 | 750 / 750 | 968 (959 to 984) | 1,081 (1,067 to 1,144) | **yes** |
+| Jobs | 1 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 3 | 900 / 900 | 2,685 (2,150 to 9,846) | 3,477 (2,514 to 13,168) | no |
+| Jobs | 2 | Intel Xeon 6975P-C, 4 cores, 15.3 GB | | | | | failed before measuring |
+| Jobs | 3 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 4 | 1,200 / 1,200 | 620 (616 to 627) | 702 (701 to 719) | **yes** |
+| Jobs | 3 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 4.5 | 1,350 / 1,350 | 756 (737 to 805) | 1,019 (980 to 1,294) | **yes** |
+| Jobs | 3 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 5 | 1,500 / 1,500 | 4,723 (4,199 to 5,241) | 5,950 (5,654 to 7,263) | no |
+| Function calls | 1 | INTEL XEON PLATINUM 8573C, 4 cores, 15.6 GB | 8 | 2,400 / 2,400 | 477 (460 to 936) | 865 (635 to 1,222) | **yes** |
+| Function calls | 1 | INTEL XEON PLATINUM 8573C, 4 cores, 15.6 GB | 10 | 3,000 / 3,000 | 10,293 (9,833 to 11,000) | 18,522 (18,350 to 20,680) | no |
+| Function calls | 2 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | 6 | 1,800 / 1,800 | 306 (305 to 308) | 372 (355 to 430) | **yes** |
+| Function calls | 2 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | 8 | 2,399 / 2,400 | 2,960 (2,226 to 4,637) | 4,320 (2,546 to 6,706) | no |
+| Function calls | 3 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 4 | 1,200 / 1,200 | 222 (218 to 224) | 259 (240 to 391) | **yes** |
+| Function calls | 3 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 6 | 1,799 / 1,800 | 265 (259 to 267) | 368 (293 to 705) | no |
+| Function calls | 3 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 8 | 2,400 / 2,400 | 327 (294 to 1,599) | 829 (420 to 2,971) | no |
+
+- **Jobs: 2.5 per second on one machine and 4.5 on another.** The next step up, 0.5 more, failed on both.
+- **Function calls: 8, 6 and 4 per second.** Rates went up in steps of 2. The 4 comes from a single call without an answer at 6 per second; the p95 there was well under 2 seconds.
+- **Just above the limit, waiting grows quickly,** because work arrives faster than it is finished.
+
+**Open fault: 2 of 32,897 function calls got no result.** The API gave up waiting after 30 seconds and answered that the call was still queued or running. One was at 8 per second in run 2, and one at 6 per second in run 3, when the service was not overloaded. In both 60-second runs everything else slowed down too, as if one slot was stuck. A sandbox that never started would explain this, but the worker's log was not kept, so the cause is not known. All 28,642 ordinary jobs in these load tests were correct.
+
+### Worker killed without warning
+
+`node bench/crash.mjs 20`, run twice.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Machine | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB |
+| Jobs accepted | 180 | 180 |
+| Lost | 0 | 0 |
+| Wrong result | 0 | 0 |
+| Results recorded | 180, one per job | 180, one per job |
+| Started twice | 80, all those running at the kill | 80, all those running at the kill |
+| Kill until an interrupted job started again, ms | 9,235 (8,134 to 10,232) | 9,475 (8,218 to 10,202) |
+| Kill until all interrupted jobs were done, ms | 13,567 (12,073 to 14,442) | 13,833 (12,774 to 14,508) |
+| Sandboxes left behind | 0 | 0 |
+
+### Delay behind a busy caller
+
+`node bench/fairness.mjs 3 60`: one key keeps slow compiles waiting, and another sends an ordinary job every 3 seconds. "Before" allows the busy key 4 slots, "after" allows it 3. All 60 ordinary jobs per row were correct.
+
+| Run | Machine | Case | p50 ms | p95 ms | Slowest ms |
+|---|---|---|---|---|---|
+| 1 | Intel Xeon Platinum 8370C @ 2.80GHz, 4 cores, 15.6 GB | No other caller | 670 (669 to 677) | 694 (689 to 708) | 743 |
+| 1 | Intel Xeon Platinum 8370C @ 2.80GHz, 4 cores, 15.6 GB | Before the fix | 32,353 (32,339 to 32,424) | 54,655 (54,630 to 54,764) | 57,761 |
+| 1 | Intel Xeon Platinum 8370C @ 2.80GHz, 4 cores, 15.6 GB | After the fix | 1,023 (1,014 to 1,055) | 1,126 (1,112 to 1,157) | 1,322 |
+| 4 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | No other caller | 615 (552 to 650) | 652 (588 to 671) | 686 |
+| 4 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | Before the fix | 32,317 (32,177 to 32,340) | 54,418 (54,364 to 54,484) | 57,389 |
+| 4 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | After the fix | 924 (910 to 1,004) | 1,039 (1,039 to 1,188) | 1,218 |
+
+### In-memory version against Redis
+
+"In memory" is the isolated version before Redis, `47a346c`. "Redis" writes every change to disk before answering, and "Redis, once a second" does so every second. Sandbox time and other time are per job: "other" is saving the result and the gap before the slot's next job.
+
+| Clients | Run | Machine | Version | Correct jobs/min | p95 ms | Sandbox ms | Other ms |
+|---|---|---|---|---|---|---|---|
+| 10 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | In memory | 281 (276 to 286) | 2,523 (2,429 to 2,636) | 843 | 2 |
+| 10 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | Redis | 262 (250 to 270) | 2,784 (2,663 to 2,927) | 892 | 13 |
+| 10 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | Redis, once a second | 262 (246 to 268) | 2,790 (2,659 to 3,013) | 899 | 10 |
+| 10 | 2 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | In memory | 184 (182 to 186) | 3,775 (3,694 to 3,860) | 1,278 | 3 |
+| 10 | 2 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | Redis | 164 (163 to 164) | 4,303 (4,245 to 4,403) | 1,434 | 14 |
+| 10 | 2 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | Redis, once a second | 163 (161 to 164) | 4,387 (4,370 to 4,446) | 1,440 | 12 |
+| 50 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | In memory | 264 (258 to 279) | 11,960 (11,246 to 12,265) | 904 | 2 |
+| 50 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | Redis | 222 (210 to 242) | 15,326 (13,816 to 15,987) | 1,053 | 16 |
+| 50 | 1 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | Redis, once a second | 210 (206 to 228) | 16,141 (14,383 to 17,040) | 1,117 | 14 |
+| 50 | 2 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | In memory | 228 (227 to 240) | 13,587 (12,728 to 14,515) | 1,036 | 2 |
+| 50 | 2 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | Redis | 192 (180 to 196) | 17,291 (16,782 to 17,876) | 1,217 | 18 |
+| 50 | 2 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | Redis, once a second | 192 (180 to 194) | 17,329 (17,017 to 19,112) | 1,227 | 12 |
+
+- **The Redis version is slower, and it is not noise:** 7% to 16% fewer correct jobs per minute. In every comparison its best run was below the in-memory version's worst.
+- **Saving to Redis is a small part of it.** Saving and fetching add about 11 to 16 ms per job. The other 49 to 181 ms is extra time inside the sandbox.
+- **Writing to disk once a second was not faster,** so the safer setting stays.
+- **Why sandboxes take longer is not known.** Two things differ and were not separated: the Redis version runs more processes on the same 4 cores, and the test asks for each of its jobs separately while it asks the in-memory version for one list.
+
+### 4, 8 and 12 slots
+
+24 clients, so there was always work waiting.
+
+| Work | Run | Machine | Slots | Correct per minute | p95 ms |
+|---|---|---|---|---|---|
+| Jobs | 1 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 4 | 214 (211 to 217) | 7,646 (7,478 to 8,048) |
+| Jobs | 1 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 8 | 211 (210 to 213) | 7,695 (7,532 to 7,800) |
+| Jobs | 1 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 12 | 206 (205 to 210) | 7,822 (7,803 to 7,850) |
+| Jobs | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 4 | 247 (235 to 254) | 6,769 (6,523 to 6,976) |
+| Jobs | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 8 | 229 (219 to 244) | 7,054 (6,788 to 7,376) |
+| Jobs | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 12 | 224 (216 to 235) | 7,455 (7,055 to 7,547) |
+| Function calls | 1 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | 4 | 441 (432 to 442) | 3,710 (3,686 to 3,778) |
+| Function calls | 1 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | 8 | 444 (440 to 449) | 3,698 (3,649 to 3,710) |
+| Function calls | 1 | AMD EPYC 7763 64-Core, 4 cores, 15.6 GB | 12 | 440 (433 to 443) | 3,745 (3,708 to 3,900) |
+| Function calls | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 4 | 576 (540 to 610) | 2,758 (2,562 to 2,880) |
+| Function calls | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 8 | 613 (599 to 645) | 2,662 (2,513 to 2,673) |
+| Function calls | 2 | AMD EPYC 9V45 96-Core, 4 cores, 15.6 GB | 12 | 635 (569 to 643) | 2,637 (2,559 to 2,889) |
+
+- **More slots did not help jobs.** The median fell a little with 8 slots and again with 12, though the runs partly overlap. The 4 cores are already busy, so each job only takes longer.
+- **For function calls the results are mixed.** One machine showed no difference. On the other, 8 and 12 slots had higher medians, but the runs overlap.
+- The default stays at 4 slots. A machine with more cores may give a different answer.
