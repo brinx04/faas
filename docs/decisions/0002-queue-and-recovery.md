@@ -12,7 +12,7 @@ Jobs and results lived in the server's memory. A restart lost all of them, and n
 - **Three attempts, then ABANDONED.** Only a lost worker or a sandbox that could not run causes a retry. Wrong code, timeouts and memory failures are the job's own result and are not retried.
 - **The API and the workers are separate processes.** Only the worker has the Docker socket.
 - **The queue holds at most 1,000 waiting and running jobs.** After that, submitting returns 429.
-- **Redis writes to disk before it answers** (`appendfsync always`) and never evicts. The speed cost of this has not been measured.
+- **Redis writes to disk before it answers** (`appendfsync always`) and never evicts. Writing once a second instead was not faster in the [timed tests](../RESULTS.md#in-memory-version-against-redis).
 
 ## Sharing the worker slots
 One key may have at most 3 jobs running or next in line, one fewer than the 4 worker slots. The rest wait in that key's own line. With a limit of 4, one key's slow jobs could hold every slot and make everyone else wait.

@@ -76,11 +76,24 @@ Each call runs in its own new sandbox, but skips compiling. See [decision 3](doc
 
 The reasoning and the known weaknesses are in [docs/decisions/0001-job-isolation.md](docs/decisions/0001-job-isolation.md).
 
+## Measured
+
+On GitHub's 4-core machines, 25 December 2026. Details, ranges and raw data are in [docs/RESULTS.md](docs/RESULTS.md#timed-tests-on-githubs-machines).
+
+| Question | Result |
+|---|---|
+| Highest steady rate with p95 under 2 s and every result correct, 4 slots | Jobs: 2.5 and 4.5 per second on two machines. Function calls: 4, 6 and 8 per second on three |
+| Worker killed 40 times with 360 jobs accepted | 0 lost, 0 wrong. All 160 running jobs were started again, after a median of about 9 s |
+| Median time of an ordinary job while another caller keeps the service busy, before and after the slot limit | About 32 s before, about 1 s after |
+| 4, 8 or 12 slots | More slots did not make jobs faster on 4 cores |
+
 ## Known limits
 
 - **Callers can still delay each other.** One key always leaves a worker slot free, but two busy keys together can fill every slot.
 - **It is a single-machine setup.** There is one Redis, and losing its disk loses the jobs. A power cut has not been tested.
-- **Speed is only roughly known.** The comparison in the results is one short run per row, and the reason the Redis version was slower has not been measured. No steady arrival rate or run of 1,000 correct jobs has been measured either.
+- **A function call can get stuck.** In the load tests, 2 of 32,897 calls had no result after 30 seconds. The cause is not known yet.
+- **The Redis version is slower than the older in-memory one,** by 7% to 16% in jobs per minute. Most of the extra time is inside the sandbox, not in Redis.
+- **Speed depends on the machine.** The rates above come from 4-core machines with the load generator on the same machine. A run of 1,000 jobs sent at once has not been measured.
 - **gVisor is untested.** A setting for it exists, but it has never been run.
 - **Container images are not scanned.** CI scans the Maven and npm packages only, and the base images use moving tags.
 - **The web page has no automated tests.**
