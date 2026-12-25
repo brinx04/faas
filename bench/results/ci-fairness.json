@@ -1,0 +1,19 @@
+{"note":"GitHub Actions runners, 30 s (fairness) and 10 s (load) per row, one run in each of two CI jobs, printed by the benchmarks job on commit b306dc9. Times are not comparable with the laptop.","jobs":[
+{"run":51758273571,"rows":[
+{"case":"quiet","run":1,"freeGb":13.5,"sent":10,"correct":10,"slotsBusyBeforeSending":1,"p50":526,"p95":642,"max":642,"queueP50":2,"queueMax":4},
+{"case":"before","run":1,"freeGb":13.5,"sent":10,"correct":10,"slotsBusyBeforeSending":4,"p50":18920,"p95":36914,"max":36914,"queueP50":17799,"queueMax":35988},
+{"case":"after","run":1,"freeGb":13.6,"sent":10,"correct":10,"slotsBusyBeforeSending":3,"p50":770,"p95":830,"max":830,"queueP50":5,"queueMax":9},
+{"version":"current","test":"4 concurrent","run":1,"freeGb":14,"windowSeconds":10,"sent":48,"correct":48,"failed":0,"statuses":{"COMPLETED":48},"correctPerMin":264,"finishedPerMin":264,"p50":886,"p95":1014,"p99":1026,"stagesP50":{"queue":5,"create":76,"start":181,"compile":530,"run":60},"slotTime":{"jobs":44,"sandbox":863,"handover":7,"gap":30},"listErrors":0,"refusedConnections":0},
+{"version":"shipped","test":"4 concurrent","run":1,"freeGb":14,"windowSeconds":10,"sent":45,"correct":45,"failed":0,"statuses":{"COMPLETED":45},"correctPerMin":246,"finishedPerMin":246,"p50":749,"p95":1455,"p99":1470,"stagesP50":{"queue":8,"create":72,"start":140,"compile":429,"run":53},"slotTime":{"jobs":42,"sandbox":695,"handover":6,"gap":251},"listErrors":0,"refusedConnections":0},
+{"version":"current","test":"1 per second","run":1,"freeGb":14,"windowSeconds":10,"sent":10,"correct":10,"failed":0,"statuses":{"COMPLETED":10},"correctPerMin":60,"finishedPerMin":60,"p50":206,"p95":235,"p99":235,"stagesP50":{"queue":null,"create":null,"start":null,"compile":null,"run":null},"slotTime":null,"listErrors":0,"refusedConnections":0}
+]}
+,
+{"run":51758267393,"rows":[
+{"case":"quiet","run":1,"freeGb":13.6,"sent":10,"correct":10,"slotsBusyBeforeSending":1,"p50":456,"p95":491,"max":491,"queueP50":2,"queueMax":13},
+{"case":"before","run":1,"freeGb":13.6,"sent":10,"correct":10,"slotsBusyBeforeSending":4,"p50":18637,"p95":36592,"max":36592,"queueP50":17732,"queueMax":35613},
+{"case":"after","run":1,"freeGb":13.7,"sent":10,"correct":10,"slotsBusyBeforeSending":3,"p50":767,"p95":845,"max":845,"queueP50":4,"queueMax":6},
+{"version":"current","test":"4 concurrent","run":1,"freeGb":13.6,"windowSeconds":10,"sent":47,"correct":47,"failed":0,"statuses":{"COMPLETED":47},"correctPerMin":258,"finishedPerMin":258,"p50":883,"p95":1040,"p99":1071,"stagesP50":{"queue":6,"create":78,"start":197,"compile":488,"run":67},"slotTime":{"jobs":43,"sandbox":859,"handover":7,"gap":35},"listErrors":0,"refusedConnections":0},
+{"version":"shipped","test":"4 concurrent","run":1,"freeGb":13.9,"windowSeconds":10,"sent":46,"correct":46,"failed":0,"statuses":{"COMPLETED":46},"correctPerMin":252,"finishedPerMin":252,"p50":745,"p95":1339,"p99":1386,"stagesP50":{"queue":49,"create":63,"start":142,"compile":398,"run":54},"slotTime":{"jobs":42,"sandbox":667,"handover":6,"gap":245},"listErrors":0,"refusedConnections":0},
+{"version":"current","test":"1 per second","run":1,"freeGb":14,"windowSeconds":10,"sent":10,"correct":10,"failed":0,"statuses":{"COMPLETED":10},"correctPerMin":60,"finishedPerMin":60,"p50":180,"p95":191,"p99":191,"stagesP50":{"queue":null,"create":null,"start":null,"compile":null,"run":null},"slotTime":null,"listErrors":0,"refusedConnections":0}
+]}
+]}

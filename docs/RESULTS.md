@@ -227,3 +227,20 @@ These runs were made before one later fix, which stops a worker that gave a job 
 **One caller could delay another.** With all four slots taken by one key's slow compiles, an ordinary job waited up to 21 seconds. It was still correct.
 
 "Compiler: memory" and "compiler: time" are reported as COMPILE_ERROR, with the reason in the message. The time one is 4 KB of source that keeps the compiler busy for more than 30 seconds; it is stopped at 20.
+
+## One caller holding every slot: before and after the fix
+
+`node bench/fairness.mjs 1 30`, raw data in `ci-fairness.json`. One key keeps slow compiles waiting the whole time, while another sends an ordinary job every 3 seconds. "Before" lets the busy key use all 4 slots, which was the default. "After" allows it 3.
+
+**Measured on GitHub's machines on 25 December 2026, not on the laptop used above, so do not compare the times with other tables.** Two CI jobs, one run of 30 seconds and 10 ordinary jobs per row in each. Every job was correct.
+
+| Case | CI job | p50 ms | Slowest ms | Slowest wait in queue, ms |
+|---|---|---|---|---|
+| No other caller | 1 | 526 | 642 | 4 |
+| No other caller | 2 | 456 | 491 | 13 |
+| Before | 1 | 18920 | 36914 | 35988 |
+| Before | 2 | 18637 | 36592 | 35613 |
+| After | 1 | 770 | 830 | 9 |
+| After | 2 | 767 | 845 | 6 |
+
+**The cost:** a key that is alone can use only 3 slots. With 4 clients on one key for 10 seconds, it completed 264 and 258 correct jobs per minute with 4 slots, and 246 and 252 with 3. Its p95 rose from 1014 and 1040 ms to 1455 and 1339 ms. These runs are too short to give an exact cost.
