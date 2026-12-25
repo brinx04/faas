@@ -20,11 +20,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import com.example.faas.SandboxException.NotStartedException;
 import com.example.faas.SandboxResult.Timings;
 
 import jakarta.annotation.PreDestroy;
@@ -47,6 +49,7 @@ public class Sandbox {
     private static final int READY = 'C';
     private static final int REJECTED = 'R';
     private static final int HEAP_FULL = 121;
+    private static final int CONTAINERS_TO_TRY = 2;
 
     private static final Logger log = LoggerFactory.getLogger(Sandbox.class);
 
@@ -89,6 +92,29 @@ public class Sandbox {
      * @param workerId recorded on the container, so that others can remove it if this worker dies
      */
     public SandboxResult run(Task task, Duration limit, String workerId) {
+        return run(task, limit, workerId, notStarted -> { });
+    }
+
+    /**
+     * Docker sometimes hangs, so a container that does not start is replaced once. This cannot run anything
+     * twice: the runner gets the code only after it has said that it started.
+     *
+     * @param onRetry told why the first container is being replaced
+     */
+    public SandboxResult run(Task task, Duration limit, String workerId, Consumer<NotStartedException> onRetry) {
+        for (int container = 1; ; container++) {
+            try {
+                return runOnce(task, limit, workerId);
+            } catch (NotStartedException e) {
+                if (container == CONTAINERS_TO_TRY) {
+                    throw e;
+                }
+                onRetry.accept(e);
+            }
+        }
+    }
+
+    private SandboxResult runOnce(Task task, Duration limit, String workerId) {
         String name = PREFIX + workerId + "." + UUID.randomUUID();
         ours.add(name);
         Attempt attempt = new Attempt(name, task, limit);
@@ -166,9 +192,11 @@ public class Sandbox {
         }
 
         private SandboxResult follow(Process process) throws IOException, InterruptedException {
-            if (within(limits.startLimit(), stdout.signals.get(0)) != STARTED) {
+            int first = within(limits.startLimit(), stdout.signals.get(0));
+            if (first != STARTED) {
+                process.destroyForcibly(); // otherwise its stderr would stay open
                 stderr.finish();
-                throw new SandboxException("The container did not start: " + stderr.text().strip(), null);
+                throw new NotStartedException("start", first == NOTHING_YET ? tookTooLong() : stderr.text().strip());
             }
             stageDone();
 
@@ -225,12 +253,16 @@ public class Sandbox {
             creating = process;
             process.getOutputStream().close();
             if (!process.waitFor(limits.startLimit().toMillis(), TimeUnit.MILLISECONDS)) {
-                throw new SandboxException("Docker took too long to create a container", null);
+                throw new NotStartedException("create", tookTooLong());
             }
             if (process.exitValue() != 0) {
                 String message = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                throw new SandboxException("Docker could not create a container: " + message.strip(), null);
+                throw new NotStartedException("create", message.strip());
             }
+        }
+
+        private String tookTooLong() {
+            return "no answer from Docker within " + limits.startLimit().toMillis() + " ms";
         }
 
         /** Interrupting a job does not interrupt Docker, which may still be creating the container. */

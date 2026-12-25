@@ -49,7 +49,7 @@ Everything except `/api/v1/health` needs a key. Each key belongs to a name, and 
 | `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}` | Recent jobs, or one job with its code |
 | `POST /api/v1/jobs/{id}/cancel` | Cancel a waiting or running job |
 | `GET /api/v1/jobs/abandoned` | Jobs given up after three attempts |
-| `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers and storage, and whether the service is up |
+| `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers, storage and replaced sandboxes, and whether the service is up |
 | `POST /api/v1/functions` | Deploy a function: `name` and `code`. It is compiled once |
 | `POST /api/v1/functions/{name}/invoke` | Call it with JSON and get JSON back. Optional `?version=` and `?timeoutSeconds=` |
 | `GET /api/v1/functions`, `GET /api/v1/functions/{name}/versions` | List functions, or one function's versions and build errors |
