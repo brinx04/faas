@@ -88,3 +88,7 @@ The reasoning and the known weaknesses are in [docs/decisions/0001-job-isolation
 ## Before you expose it
 
 The ports are open only on your own machine, and everything travels unencrypted, API keys included. The worker controls Docker, which is close to root on the host. Do not put it on a network. The [threat model](docs/THREAT_MODEL.md) says what is protected and what is not.
+
+## Licence
+
+[MIT](LICENSE)
