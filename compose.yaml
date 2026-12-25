@@ -42,6 +42,8 @@ services:
     environment:
       SPRING_DATA_REDIS_HOST: redis
       FAAS_WORKER_SLOTS: ${FAAS_WORKER_SLOTS:-4}
+      # How long Docker may take to create a container, and again to start it, before another one is tried.
+      FAAS_SANDBOX_STARTLIMIT: ${FAAS_START_LIMIT:-5s}
       # Workers remove leftover sandboxes of their own group, so two copies must not share one.
       FAAS_SANDBOX_GROUP: ${COMPOSE_PROJECT_NAME}
     volumes: ["/var/run/docker.sock:/var/run/docker.sock"]

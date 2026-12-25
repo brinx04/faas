@@ -82,7 +82,7 @@ async function withNeighbour(attack) {
   let left = 1;
   for (let i = 0; i < 40 && left; i++) { left = (await sandboxes("--all")).length; if (left) await sleep(250); }
   return { ...result, ordinaryCorrect: `${good.length}/${times.length}`, ordinaryP50: percentile(good, 50), ordinaryMax: Math.max(...good),
-    alive: await service.alive(), sandboxesLeft: left, neighboursUnharmed: good.length === times.length };
+    sandboxRetries: (await service.metrics()).sandboxRetries, alive: await service.alive(), sandboxesLeft: left, neighboursUnharmed: good.length === times.length };
 }
 const count = (list) => list.reduce((t, x) => ({ ...t, [x]: (t[x] ?? 0) + 1 }), {});
 

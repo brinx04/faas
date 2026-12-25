@@ -5,6 +5,7 @@
 //   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
 //   node bench/load.mjs --version=current --burst=1000
 //   node bench/load.mjs --version=current --find=1,1.5,2,2.5   finds the highest of these rates that is fast enough
+//   node bench/load.mjs --version=limit5,limit10,limit30 --levels=24 --busy=20   with 20 containers using up the processor
 //   Add --out=file.json to save after every run.
 //   node bench/load.mjs --version=current --rates=2,4 --kind=call    calls a deployed function instead
 //
@@ -16,7 +17,7 @@
 //   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
 // - With --rates, latency runs from the moment a job was due to be sent, so a slow
 //   server cannot make itself look better by delaying the client.
-import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, whileMemoryLasts, saver, ISOLATED_COMMIT }
+import { docker, buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, whileMemoryLasts, saver, ISOLATED_COMMIT }
   from "./lib.mjs";
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
@@ -205,6 +206,8 @@ const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   current: startCurrent,
   // The same with other numbers of slots, to compare them within one test.
   ...Object.fromEntries([4, 8, 12].map((n) => [`slots${n}`, () => startCurrent({ FAAS_WORKER_SLOTS: String(n), FAAS_IN_QUEUE_PER_KEY: String(n) })])),
+  // The same with other limits for creating and starting a container.
+  ...Object.fromEntries([5, 10, 30].map((n) => [`limit${n}`, () => startCurrent({ FAAS_START_LIMIT: `${n}s` })])),
   // One key with the default limit, which leaves a slot free for other keys.
   shipped: () => startCurrent({ FAAS_IN_QUEUE_PER_KEY: String(SLOTS - 1) }),
   // The same, but Redis writes to disk once a second instead of before every answer.
@@ -215,6 +218,12 @@ let problem, found;
 const save = saver(options.out);
 const results = () => ({ env, slots: SLOTS, options, ...(problem && { problem }), ...(found !== undefined && { found }), rows });
 
+/** Containers that only use up the processor, to make the machine slow. Each counts as much as one sandbox. */
+const BUSY = Array.from({ length: Number(options.busy ?? 0) }, (_, i) => `faas-bench-busy-${i}`);
+const makeBusy = () => Promise.all(BUSY.map((name) => docker("run", "--detach", "--rm", "--name", name, "--network", "none", "--cpus", "1",
+  "--entrypoint", "sh", "redis:8.12-alpine", "-c", "while :; do :; done")));
+const stopBusy = () => Promise.all(BUSY.map((name) => docker("rm", "--force", name).catch(() => {})));
+
 async function measure(version, test, run, seconds, extra = {}) {
   const slots = Number(/^slots(\d+)$/.exec(version)?.[1] ?? SLOTS);
   const server = { ...await start[version](), slots };
@@ -222,6 +231,7 @@ async function measure(version, test, run, seconds, extra = {}) {
     const row = { version, test: test.name, run, ...extra, ...await whileMemoryLasts(async () => {
       if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
       for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
+      await makeBusy();
       const row = await drive(server, test, seconds);
       return { ...row, sandboxRetries: (await server.metrics?.())?.sandboxRetries };
     }) };
@@ -229,7 +239,7 @@ async function measure(version, test, run, seconds, extra = {}) {
     console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
     save(results());
     return row;
-  } finally { await server.stop(); }
+  } finally { await stopBusy(); await server.stop(); }
 }
 
 /** Fast enough: every job correct, and 95% of them done within 2 seconds of being due. */
