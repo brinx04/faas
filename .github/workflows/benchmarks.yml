@@ -3,6 +3,12 @@ name: Benchmarks
 # Starts only by hand. There is no concurrency group, so nothing cancels a run that has started.
 on:
   workflow_dispatch:
+    inputs:
+      group:
+        description: Which tests to run
+        type: choice
+        default: all
+        options: [all, steady, worker-kills, delay, redis, slots]
 
 permissions:
   contents: read
@@ -14,6 +20,7 @@ permissions:
 jobs:
   # The highest steady rate with p95 under 2 seconds and every result correct, with 4 slots.
   steady:
+    if: ${{ contains(fromJSON('["all", "steady"]'), inputs.group) }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     strategy:
@@ -35,7 +42,7 @@ jobs:
 
   worker-kills:
     needs: steady
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(fromJSON('["all", "worker-kills"]'), inputs.group) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -51,7 +58,7 @@ jobs:
 
   delay:
     needs: worker-kills
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(fromJSON('["all", "delay"]'), inputs.group) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -67,7 +74,7 @@ jobs:
 
   redis:
     needs: delay
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(fromJSON('["all", "redis"]'), inputs.group) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -89,7 +96,7 @@ jobs:
 
   slots:
     needs: redis
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && contains(fromJSON('["all", "slots"]'), inputs.group) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:

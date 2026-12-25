@@ -16,6 +16,9 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: "24"
+    # Building downloads packages, which sometimes fails. Nothing is measured here, so trying again is safe.
+    - shell: bash
+      run: for i in 1 2 3; do docker compose -p faas-bench build --quiet redis sandbox-image api worker && exit 0; sleep 30; done; exit 1
     - shell: bash
       env:
         NAME: ${{ inputs.name }}
