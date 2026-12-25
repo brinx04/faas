@@ -91,7 +91,7 @@ On GitHub's 4-core machines, 25 December 2026. Details, ranges and raw data are 
 
 - **Callers can still delay each other.** One key always leaves a worker slot free, but two busy keys together can fill every slot.
 - **It is a single-machine setup.** There is one Redis, and losing its disk loses the jobs. A power cut has not been tested.
-- **A function call can get stuck.** In the load tests, 2 of 32,897 calls had no result after 30 seconds. The cause is not known yet.
+- **A function call may be answered late.** In the load tests, 2 of 32,897 calls were not answered within 30 seconds. A hang in Docker could cause that and is now handled, but it is not confirmed as the cause. In a later run all 34,800 calls were answered.
 - **The Redis version is slower than the older in-memory one,** by 7% to 16% in jobs per minute. Most of the extra time is inside the sandbox, not in Redis.
 - **Speed depends on the machine.** The rates above come from 4-core machines with the load generator on the same machine. A run of 1,000 jobs sent at once has not been measured.
 - **gVisor is untested.** A setting for it exists, but it has never been run.
