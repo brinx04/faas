@@ -49,7 +49,7 @@ Everything except `/api/v1/health` needs a key. Each key belongs to a name, and 
 | `GET /api/v1/jobs`, `GET /api/v1/jobs/{id}` | Recent jobs, or one job with its code |
 | `POST /api/v1/jobs/{id}/cancel` | Cancel a waiting or running job |
 | `GET /api/v1/jobs/abandoned` | Jobs given up after three attempts |
-| `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers and storage, and whether the service is up |
+| `GET /api/v1/metrics`, `GET /api/v1/health` | Your own counts, the workers, storage and replaced sandboxes, and whether the service is up |
 | `POST /api/v1/functions` | Deploy a function: `name` and `code`. It is compiled once |
 | `POST /api/v1/functions/{name}/invoke` | Call it with JSON and get JSON back. Optional `?version=` and `?timeoutSeconds=` |
 | `GET /api/v1/functions`, `GET /api/v1/functions/{name}/versions` | List functions, or one function's versions and build errors |
@@ -91,7 +91,7 @@ On GitHub's 4-core machines, 25 December 2026. Details, ranges and raw data are 
 
 - **Callers can still delay each other.** One key always leaves a worker slot free, but two busy keys together can fill every slot.
 - **It is a single-machine setup.** There is one Redis, and losing its disk loses the jobs. A power cut has not been tested.
-- **A function call can get stuck.** In the load tests, 2 of 32,897 calls had no result after 30 seconds. The cause is not known yet.
+- **A function call may be answered late.** In the load tests, 2 of 32,897 calls were not answered within 30 seconds. A hang in Docker could cause that and is now handled, but it is not confirmed as the cause. In a later run all 34,800 calls were answered.
 - **The Redis version is slower than the older in-memory one,** by 7% to 16% in jobs per minute. Most of the extra time is inside the sandbox, not in Redis.
 - **Speed depends on the machine.** The rates above come from 4-core machines with the load generator on the same machine. A run of 1,000 jobs sent at once has not been measured.
 - **gVisor is untested.** A setting for it exists, but it has never been run.

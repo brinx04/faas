@@ -5,6 +5,7 @@
 //   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
 //   node bench/load.mjs --version=current --burst=1000
 //   node bench/load.mjs --version=current --find=1,1.5,2,2.5   finds the highest of these rates that is fast enough
+//   node bench/load.mjs --version=limit5,limit10,limit30 --levels=24 --busy=20   with 20 containers using up the processor
 //   Add --out=file.json to save after every run.
 //   node bench/load.mjs --version=current --rates=2,4 --kind=call    calls a deployed function instead
 //
@@ -16,7 +17,7 @@
 //   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
 // - With --rates, latency runs from the moment a job was due to be sent, so a slow
 //   server cannot make itself look better by delaying the client.
-import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, whileMemoryLasts, saver, ISOLATED_COMMIT }
+import { docker, buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, whileMemoryLasts, saver, ISOLATED_COMMIT }
   from "./lib.mjs";
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
@@ -89,6 +90,7 @@ async function drive(server, test, seconds) {
       if (job.result === null) { job.refused = true; return; }
       if (job.result.status !== "QUEUED" && job.result.status !== "RUNNING") job.finished = performance.now();
       job.expected = JSON.stringify([text]);
+      job.id = job.result.id;
       job.result.output = JSON.stringify(job.result.result);
       return;
     }
@@ -127,13 +129,29 @@ async function drive(server, test, seconds) {
   polling = false;
   await poller;
 
+  // Calls the API stopped waiting for. What became of them is recorded, but they still count as failures.
+  const unanswered = [];
+  if (CALLS) {
+    for (const job of jobs.filter((j) => j.id && j.finished === undefined)) {
+      let later;
+      for (let i = 0; i < 120; i++) {
+        later = await server.get(job.id);
+        if (!later || !["QUEUED", "RUNNING"].includes(later.status)) break;
+        await sleep(500);
+      }
+      unanswered.push({ call: jobs.indexOf(job), id: job.id, status: later?.status ?? "UNKNOWN", attempts: later?.attempts,
+        submittedAt: later?.submittedAt, finishedAt: later?.finishedAt, correct: later?.output === job.expected });
+    }
+  }
+
   // The original server marks a job COMPLETED just before storing its output, so look again.
   let final = new Map();
   for (let i = 0; i < 10 && !final.size && jobs.some((j) => j.finished); i++) {
     try { final = await server.finished(jobs.filter((j) => j.id).map((j) => j.id)); } catch { listErrors++; await sleep(500); }
   }
   for (const job of jobs) {
-    const result = final.get(job.id) ?? job.result;
+    // A call is judged by the answer it got, and only its times are looked up.
+    const result = CALLS ? { ...job.result, timings: final.get(job.id)?.timings } : final.get(job.id) ?? job.result;
     job.correct = job.finished !== undefined && result.status === "COMPLETED" && result.output === job.expected;
     job.result = result;
   }
@@ -147,7 +165,7 @@ async function drive(server, test, seconds) {
   const finite = (ms) => (Number.isFinite(ms) ? ms : null);
   const statuses = {};
   for (const j of jobs) {
-    const s = j.refused ? "REFUSED" : j.problem ?? (j.finished === undefined ? "UNFINISHED" : j.result.status);
+    const s = j.refused ? "REFUSED" : j.problem ?? (j.finished === undefined ? (CALLS ? "NOT_ANSWERED_IN_TIME" : "UNFINISHED") : j.result.status);
     statuses[s] = (statuses[s] ?? 0) + 1;
   }
   const stage = (pick) => percentile(jobs.filter((j) => j.correct).map((j) => pick(j.result))
@@ -166,6 +184,12 @@ async function drive(server, test, seconds) {
       create: stage((r) => r.timings?.create), start: stage((r) => r.timings?.start),
       compile: stage((r) => r.timings?.compile), run: stage((r) => r.timings?.run),
     },
+    // How long Docker took, slowest included, to compare with the worker's limit for each step.
+    startTimes: Object.fromEntries(["create", "start"].map((step) => {
+      const ms = jobs.map((j) => j.result?.timings?.[step]).filter(Number.isFinite);
+      return [step, { count: ms.length, p50: percentile(ms, 50), p99: percentile(ms, 99), max: percentile(ms, 100) }];
+    })),
+    ...(CALLS && { unanswered }),
     slotTime: slotTime(jobs.map((j) => j.result).filter((r) => r?.startedAt && r.finishedAt), seconds * 1000, server.slots),
     listErrors, refusedConnections: server.stats.refused,
     latenciesMs: latencies.map((ms) => (Number.isFinite(ms) ? Math.round(ms) : null)),
@@ -182,6 +206,8 @@ const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   current: startCurrent,
   // The same with other numbers of slots, to compare them within one test.
   ...Object.fromEntries([4, 8, 12].map((n) => [`slots${n}`, () => startCurrent({ FAAS_WORKER_SLOTS: String(n), FAAS_IN_QUEUE_PER_KEY: String(n) })])),
+  // The same with other limits for creating and starting a container.
+  ...Object.fromEntries([5, 10, 30].map((n) => [`limit${n}`, () => startCurrent({ FAAS_START_LIMIT: `${n}s` })])),
   // One key with the default limit, which leaves a slot free for other keys.
   shipped: () => startCurrent({ FAAS_IN_QUEUE_PER_KEY: String(SLOTS - 1) }),
   // The same, but Redis writes to disk once a second instead of before every answer.
@@ -192,6 +218,12 @@ let problem, found;
 const save = saver(options.out);
 const results = () => ({ env, slots: SLOTS, options, ...(problem && { problem }), ...(found !== undefined && { found }), rows });
 
+/** Containers that only use up the processor, to make the machine slow. Each counts as much as one sandbox. */
+const BUSY = Array.from({ length: Number(options.busy ?? 0) }, (_, i) => `faas-bench-busy-${i}`);
+const makeBusy = () => Promise.all(BUSY.map((name) => docker("run", "--detach", "--rm", "--name", name, "--network", "none", "--cpus", "1",
+  "--entrypoint", "sh", "redis:8.12-alpine", "-c", "while :; do :; done")));
+const stopBusy = () => Promise.all(BUSY.map((name) => docker("rm", "--force", name).catch(() => {})));
+
 async function measure(version, test, run, seconds, extra = {}) {
   const slots = Number(/^slots(\d+)$/.exec(version)?.[1] ?? SLOTS);
   const server = { ...await start[version](), slots };
@@ -199,13 +231,15 @@ async function measure(version, test, run, seconds, extra = {}) {
     const row = { version, test: test.name, run, ...extra, ...await whileMemoryLasts(async () => {
       if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
       for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
-      return drive(server, test, seconds);
+      await makeBusy();
+      const row = await drive(server, test, seconds);
+      return { ...row, sandboxRetries: (await server.metrics?.())?.sandboxRetries };
     }) };
     rows.push(row);
     console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
     save(results());
     return row;
-  } finally { await server.stop(); }
+  } finally { await stopBusy(); await server.stop(); }
 }
 
 /** Fast enough: every job correct, and 95% of them done within 2 seconds of being due. */

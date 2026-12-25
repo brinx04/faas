@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 
 import com.example.faas.JobStore.Claim;
 import com.example.faas.Sandbox.Task;
+import com.example.faas.SandboxException.NotStartedException;
 import com.example.faas.SandboxResult.Timings;
 
 import io.lettuce.core.RedisCommandExecutionException;
@@ -178,19 +179,29 @@ public class Worker implements MessageListener, SmartLifecycle {
 
     private SandboxResult execute(Claim claim) {
         return switch (claim.kind()) {
-            case RUN -> sandbox.run(Task.run(claim.content()), claim.limit(), id);
-            case BUILD -> sandbox.run(Task.build(claim.content()), claim.limit(), id);
+            case RUN -> sandbox.run(Task.run(claim.content()), claim.limit(), id, e -> retrying(claim, e));
+            case BUILD -> sandbox.run(Task.build(claim.content()), claim.limit(), id, e -> retrying(claim, e));
             case CALL -> {
                 byte[] classes = classesOf(claim);
                 if (classes == null) {
                     yield new SandboxResult(JobStatus.CANCELLED, "", "The function was deleted", null, NOT_RUN);
                 }
-                SandboxResult result = sandbox.run(Task.call(classes, claim.content()), claim.limit(), id);
+                SandboxResult result = sandbox.run(Task.call(classes, claim.content()), claim.limit(), id,
+                        e -> retrying(claim, e));
                 yield result.status() != JobStatus.COMPLETED || Json.isValid(result.output()) ? result
                         : new SandboxResult(JobStatus.RUNTIME_ERROR, result.output(),
                                 "The function must return JSON", result.exitCode(), result.timings());
             }
         };
+    }
+
+    private void retrying(Claim claim, NotStartedException problem) {
+        log.warn("Trying a new sandbox for job {}, attempt {}. {}", claim.jobId(), claim.attempt(), problem.getMessage());
+        try {
+            store.countSandboxRetry(problem.step());
+        } catch (DataAccessException e) {
+            log.warn("Could not count that retry: {}", e.toString());
+        }
     }
 
     /** A version never changes, so its classes can be kept. Null if the function has been deleted. */

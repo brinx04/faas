@@ -1,0 +1,158 @@
+=== 2026-12-25T17:11:30.094Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:09:49.940Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:09:49.945Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:09:50.870Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:09:50.872Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:09:50.912Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 11 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:09:52.667Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-708f852e started with 4 slots
+2026-12-25T17:09:52.915Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.478 seconds (process running for 4.186)
+=== 2026-12-25T17:13:24.093Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:11:37.984Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:11:37.993Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:11:38.765Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:11:38.767Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:11:38.807Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 13 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:11:40.662Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-90f4b8b4 started with 4 slots
+2026-12-25T17:11:40.865Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.383 seconds (process running for 4.002)
+2026-12-25T17:12:12.741Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-90f4b8b4.aff77b10-320b-4371-a262-22d3c25c4b3a of worker-90f4b8b4
+=== 2026-12-25T17:15:15.074Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:13:32.098Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:13:32.107Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:13:33.126Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:13:33.128Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:13:33.168Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 16 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:13:35.094Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-35e72fd6 started with 4 slots
+2026-12-25T17:13:35.320Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.709 seconds (process running for 4.347)
+=== 2026-12-25T17:17:07.581Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:15:23.107Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:15:23.116Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:15:24.020Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:15:24.022Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:15:24.061Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 13 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:15:26.102Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-be1ced35 started with 4 slots
+2026-12-25T17:15:26.349Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.795 seconds (process running for 4.472)
+2026-12-25T17:17:01.629Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-be1ced35.8d7ae406-b5dd-4e7d-a95a-cbe5d1ed1675 of worker-be1ced35
+2026-12-25T17:17:02.012Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-be1ced35.3f4c2f24-2b17-4889-9fd2-a153a0ceb60c of worker-be1ced35
+=== 2026-12-25T17:19:01.451Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:17:15.588Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:17:15.591Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:17:16.402Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:17:16.404Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:17:16.430Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 11 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:17:18.353Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-3f911cf4 started with 4 slots
+2026-12-25T17:17:18.568Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.535 seconds (process running for 4.219)
+2026-12-25T17:18:43.134Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-3f911cf4.4a3e036a-b5f0-4952-9329-4bbe931fdfe5 of worker-3f911cf4
+=== 2026-12-25T17:20:53.136Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:19:09.713Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:19:09.721Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:19:10.630Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:19:10.632Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:19:10.676Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 22 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:19:12.494Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-77cc7462 started with 4 slots
+2026-12-25T17:19:12.752Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.662 seconds (process running for 4.339)
+=== 2026-12-25T17:22:41.846Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:21:01.093Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:21:01.098Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:21:01.969Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:21:01.973Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:21:02.028Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 24 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:21:03.896Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-2cd2baee started with 4 slots
+2026-12-25T17:21:04.107Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.534 seconds (process running for 4.188)
+=== 2026-12-25T17:24:30.420Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:22:49.810Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:22:49.814Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:22:50.689Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:22:50.691Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:22:50.736Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 14 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:22:52.505Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-ef940fa7 started with 4 slots
+2026-12-25T17:22:52.724Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.417 seconds (process running for 4.09)
+=== 2026-12-25T17:26:19.754Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:24:38.439Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:24:38.442Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:24:39.243Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:24:39.245Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:24:39.282Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 18 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:24:41.110Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-352b4b39 started with 4 slots
+2026-12-25T17:24:41.290Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.258 seconds (process running for 3.911)
+2026-12-25T17:25:44.531Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-352b4b39.de67d010-3b23-4880-8d90-22d9033071a5 of worker-352b4b39

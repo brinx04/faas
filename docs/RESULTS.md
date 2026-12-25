@@ -276,10 +276,10 @@ Work arrives on a fixed schedule. A rate counts only if all five runs had a p95 
 | Function calls | 3 | AMD EPYC 9V74 80-Core, 4 cores, 15.6 GB | 8 | 2,400 / 2,400 | 327 (294 to 1,599) | 829 (420 to 2,971) | no |
 
 - **Jobs: 2.5 per second on one machine and 4.5 on another.** The next step up, 0.5 more, failed on both.
-- **Function calls: 8, 6 and 4 per second.** Rates went up in steps of 2. The 4 comes from a single call without an answer at 6 per second; the p95 there was well under 2 seconds.
+- **Function calls: 8, 6 and 4 per second.** Rates went up in steps of 2. The 4 comes from a single call not answered in time at 6 per second; the p95 there was well under 2 seconds.
 - **Just above the limit, waiting grows quickly,** because work arrives faster than it is finished.
 
-**Open fault: 2 of 32,897 function calls got no result.** The API gave up waiting after 30 seconds and answered that the call was still queued or running. One was at 8 per second in run 2, and one at 6 per second in run 3, when the service was not overloaded. In both 60-second runs everything else slowed down too, as if one slot was stuck. A sandbox that never started would explain this, but the worker's log was not kept, so the cause is not known. All 28,642 ordinary jobs in these load tests were correct.
+**2 of 32,897 function calls were not answered within 30 seconds.** The API then answers that the call is still queued or running, and the test counted that as a failure. What became of those two calls was not recorded, so they may have finished later. One was at 8 per second in run 2, and one at 6 per second in run 3, when the service was not overloaded. See [below](#calls-that-were-not-answered-in-time) for the likely cause and the fix. All 28,642 ordinary jobs in these load tests were correct.
 
 ### Worker killed without warning
 
@@ -356,3 +356,57 @@ Work arrives on a fixed schedule. A rate counts only if all five runs had a p95 
 - **More slots did not help jobs.** The median fell a little with 8 slots and again with 12, though the runs partly overlap. The 4 cores are already busy, so each job only takes longer.
 - **For function calls the results are mixed.** One machine showed no difference. On the other, 8 and 12 slots had higher medians, but the runs overlap.
 - The default stays at 4 slots. A machine with more cores may give a different answer.
+
+## Calls that were not answered in time
+
+**A likely cause was found and fixed. It is not confirmed that it caused the two calls above,** because the worker's log was not kept then.
+
+- **The fault:** the worker waited up to 30 seconds for Docker to create a container, and as long again to start it. The API also waits 30 seconds for a call. So one hang in Docker held a slot and left the call without an answer, and the job ran again only after its lease ended.
+- **Forced in a test:** `HangingDockerTests` uses a docker command that hangs once, on `create` or on `start`. On the old code both calls got HTTP 202 after 30.0 seconds. With the fix both are answered with the right result in under 20 seconds, on the job's first attempt.
+- **The fix:** each step may take 10 seconds. A container that does not start is replaced once, in the same slot. It has not been given any code by then, so nothing runs twice.
+
+### Why 10 seconds
+
+On a machine that is only busy, containers start quickly. These are the slowest, from [a run on the old limit](https://github.com/brinx04/faas/actions/runs/51808048127) with 24 clients and 4 cores. All 16,155 jobs and calls in it were correct.
+
+| Work | Machine | Sandboxes at once | Containers | Slowest create, ms | Slowest start, ms |
+|---|---|---|---|---|---|
+| Jobs | INTEL XEON PLATINUM 8573C | 4 | 1,285 | 236 | 403 |
+| Jobs | INTEL XEON PLATINUM 8573C | 8 | 1,258 | 591 | 821 |
+| Jobs | INTEL XEON PLATINUM 8573C | 12 | 1,250 | 1,072 | 1,463 |
+| Function calls | Intel Xeon 6975P-C | 4 | 4,087 | 150 | 267 |
+| Function calls | Intel Xeon 6975P-C | 8 | 4,149 | 314 | 491 |
+| Function calls | Intel Xeon 6975P-C | 12 | 4,126 | 633 | 730 |
+
+A limit of 5 seconds looked safe from this, but it was not on a slower machine. In [this run](https://github.com/brinx04/faas/actions/runs/51819503275), 20 extra containers used up the processor while 24 clients sent jobs, three runs of 60 seconds per row.
+
+| Slots | Limit | Correct / sent | Slowest create, ms | Slowest start, ms | Sandboxes replaced |
+|---|---|---|---|---|---|
+| 4 | 5 s | 191 / 191 | 1,554 | 2,046 | 0 |
+| 4 | 10 s | 194 / 194 | 1,361 | 2,073 | 0 |
+| 4 | 30 s | 191 / 191 | 1,776 | 1,986 | 0 |
+| 12 | 5 s | 186 / 186 | 4,965 | 5,198 | 35 |
+| 12 | 10 s | 215 / 215 | 5,594 | 6,679 | 0 |
+| 12 | 30 s | 212 / 212 | 5,566 | 6,778 | 0 |
+
+- **With 12 slots, 5 seconds replaced sandboxes that were only slow.** With the default 4 slots it did not. Some jobs failed twice and had to wait for their lease to end. Containers over the limit are not in the "slowest" columns, because they were stopped.
+- **10 seconds replaced none,** and one hang still leaves about 19 of the caller's 30 seconds.
+- An even slower machine may need more. Set `FAAS_START_LIMIT`, and watch `sandboxRetries` in `/metrics`.
+
+### Long run with the fix
+
+[This run](https://github.com/brinx04/faas/actions/runs/51811058866), at commit `b3c7e9c`, used a limit of 5 seconds. No container came near it, so 10 seconds would have given the same result. The run sent 4 function calls per second to each of ten separate machines, in three runs of 290 seconds each. The load generator shared each machine. The worker's logs are kept with the raw data.
+
+| | Result |
+|---|---|
+| Calls sent | 34,800 |
+| Answered correctly | 34,800 |
+| Not answered within 30 s | 0 |
+| Sandboxes replaced | 0 at create, 0 at start |
+| p95 of the 30 runs, ms | 268 (182 to 702) |
+| Slowest answer, ms | 1,395 |
+| Slowest create and start, ms | 697 and 891 |
+
+**No hang happened in this run,** so the fix is shown to work only with a forced hang. At the earlier rate about two unanswered calls would have been expected, so seeing none does not prove that the original cause is gone.
+
+One of the ten parts failed before measuring, because a Maven download failed. It was started again, and its second try is the one counted.

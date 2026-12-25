@@ -1,0 +1,513 @@
+=== 2026-12-25T17:11:26.850Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:09:49.433Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:09:49.442Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:09:50.305Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:09:50.308Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:09:50.345Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 16 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:09:52.771Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-a560dc50 started with 12 slots
+2026-12-25T17:09:53.076Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 4.227 seconds (process running for 4.789)
+2026-12-25T17:10:08.454Z  WARN 1 --- [faas] [     virtual-90] com.example.faas.Worker                  : Trying a new sandbox for job 6602a9d5-0b13-422c-9249-a5c6789cc7c4, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:08.744Z  WARN 1 --- [faas] [     virtual-97] com.example.faas.Worker                  : Trying a new sandbox for job fe4d8b45-ecaf-4447-abf1-c909d5542f28, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:09.243Z  WARN 1 --- [faas] [    virtual-114] com.example.faas.Worker                  : Trying a new sandbox for job 64d18d2f-a39e-458a-a0af-f47a622f92d6, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:09.348Z  WARN 1 --- [faas] [     virtual-87] com.example.faas.Worker                  : Trying a new sandbox for job e43190c5-d73a-4aef-abcf-2663acde4d30, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:09.698Z  WARN 1 --- [faas] [    virtual-104] com.example.faas.Worker                  : Trying a new sandbox for job d02f2d27-7bae-4574-9e8b-799c10f74293, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:10.352Z  WARN 1 --- [faas] [    virtual-107] com.example.faas.Worker                  : Trying a new sandbox for job c683b20c-d51b-4a88-b46c-bca17026cd8b, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:10.418Z  WARN 1 --- [faas] [    virtual-105] com.example.faas.Worker                  : Trying a new sandbox for job 69ea187b-ce34-4738-846e-e16c34b98eb8, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:10.962Z  WARN 1 --- [faas] [    virtual-103] com.example.faas.Worker                  : Trying a new sandbox for job d4dfee03-6224-4528-b250-cea0b1e08116, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:11.017Z  WARN 1 --- [faas] [    virtual-108] com.example.faas.Worker                  : Trying a new sandbox for job 6568ea98-c5d1-4cf0-9c68-90c0d39cf27c, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:11.650Z  WARN 1 --- [faas] [    virtual-106] com.example.faas.Worker                  : Trying a new sandbox for job 1c9e8ab7-a4c4-4b4d-9799-de204f39f278, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:10:14.597Z ERROR 1 --- [faas] [     virtual-33] com.example.faas.Worker                  : Could not run job e43190c5-d73a-4aef-abcf-2663acde4d30, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:14.571Z ERROR 1 --- [faas] [     virtual-40] com.example.faas.Worker                  : Could not run job 64d18d2f-a39e-458a-a0af-f47a622f92d6, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:14.869Z ERROR 1 --- [faas] [     virtual-36] com.example.faas.Worker                  : Could not run job d02f2d27-7bae-4574-9e8b-799c10f74293, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:15.830Z ERROR 1 --- [faas] [     virtual-39] com.example.faas.Worker                  : Could not run job c683b20c-d51b-4a88-b46c-bca17026cd8b, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:15.831Z ERROR 1 --- [faas] [     virtual-29] com.example.faas.Worker                  : Could not run job 69ea187b-ce34-4738-846e-e16c34b98eb8, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:16.354Z ERROR 1 --- [faas] [     virtual-34] com.example.faas.Worker                  : Could not run job d4dfee03-6224-4528-b250-cea0b1e08116, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:16.719Z ERROR 1 --- [faas] [     virtual-37] com.example.faas.Worker                  : Could not run job 6568ea98-c5d1-4cf0-9c68-90c0d39cf27c, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:17.435Z ERROR 1 --- [faas] [     virtual-31] com.example.faas.Worker                  : Could not run job 1c9e8ab7-a4c4-4b4d-9799-de204f39f278, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:17.991Z ERROR 1 --- [faas] [     virtual-38] com.example.faas.Worker                  : Could not run job 6602a9d5-0b13-422c-9249-a5c6789cc7c4, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker start: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.follow(Sandbox.java:199) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:188) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:10:19.859Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.4707e47d-7e42-46e4-b8e1-c0f90729e701 of worker-a560dc50
+2026-12-25T17:10:20.777Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.1e8492a5-5a00-4b58-90b4-68d92bcb323a of worker-a560dc50
+2026-12-25T17:10:21.082Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.680da013-93d4-4d36-8f9a-01e8e7999590 of worker-a560dc50
+2026-12-25T17:10:21.608Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.fc331444-5432-44c1-b929-3d728bb8ff7d of worker-a560dc50
+2026-12-25T17:10:21.891Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.599c4cc7-c9d5-4553-b927-66c305ecaf85 of worker-a560dc50
+2026-12-25T17:10:22.116Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.7cde569f-b158-440a-a890-4707f73e600c of worker-a560dc50
+2026-12-25T17:10:22.318Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.10559229-9aae-4f4f-befc-29ec3726b10f of worker-a560dc50
+2026-12-25T17:10:22.535Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.47b60ca5-47a7-41fd-9963-7f0605da9369 of worker-a560dc50
+2026-12-25T17:10:34.956Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.b8c15a4a-e1e3-4f5f-9f2b-6bf223baddc9 of worker-a560dc50
+2026-12-25T17:10:48.465Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.96a87ef0-723a-4e47-9728-9a4d58946891 of worker-a560dc50
+2026-12-25T17:11:17.530Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.fb571009-bbea-47af-9900-02f0dd9aa242 of worker-a560dc50
+2026-12-25T17:11:18.015Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.1d1599cd-fe5e-42cc-82a2-f514edd4f720 of worker-a560dc50
+2026-12-25T17:11:18.988Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a560dc50.de85b3da-7fc9-477e-bd3f-d17f31e68c6c of worker-a560dc50
+=== 2026-12-25T17:13:11.862Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:11:35.196Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:11:35.205Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:11:36.163Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:11:36.165Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:11:36.213Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 19 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:11:38.272Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-7b85504e started with 12 slots
+2026-12-25T17:11:38.461Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 4.0 seconds (process running for 4.686)
+2026-12-25T17:12:06.466Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.524c696c-ab8a-42b0-af9d-c44ced356e73 of worker-7b85504e
+2026-12-25T17:12:07.360Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.dc4ae673-336a-4f9c-b212-3ca63f1256db of worker-7b85504e
+2026-12-25T17:12:22.854Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.1f30737a-5b58-405a-9645-a1dd70f74862 of worker-7b85504e
+2026-12-25T17:12:23.875Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.a8dc1b70-85dd-411e-a95b-a9e14e1095ce of worker-7b85504e
+2026-12-25T17:12:24.165Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.d7e7e613-0881-443e-9bbb-4c6391dd76dc of worker-7b85504e
+2026-12-25T17:12:24.585Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.136d1f34-de36-4a6f-a0ad-b272882e2639 of worker-7b85504e
+2026-12-25T17:12:24.827Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.666f7e5e-27be-4b54-b7da-7ae9ef7d9496 of worker-7b85504e
+2026-12-25T17:12:25.135Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.13ef591f-a37f-4fac-bd35-fac676c23278 of worker-7b85504e
+2026-12-25T17:12:25.383Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.a55242b4-e89a-40d6-bdef-b73626ccc32c of worker-7b85504e
+2026-12-25T17:12:38.490Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.b71cea32-daf7-41a1-8d9c-5568d706a17c of worker-7b85504e
+2026-12-25T17:12:38.744Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7b85504e.43023545-a376-4a5c-9c21-c8313447f1ee of worker-7b85504e
+=== 2026-12-25T17:14:51.654Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:13:20.233Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:13:20.243Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:13:21.186Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:13:21.190Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:13:21.248Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 25 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:13:23.162Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-95add003 started with 12 slots
+2026-12-25T17:13:23.431Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.711 seconds (process running for 4.491)
+2026-12-25T17:13:51.856Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.4302fb34-4a23-453b-800c-3e541c308ca7 of worker-95add003
+2026-12-25T17:13:52.107Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.42c39529-0426-4ca1-ac53-07a781a8ef28 of worker-95add003
+2026-12-25T17:14:06.241Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.686d0dc7-c18f-437a-91fd-ccda1c7d63d8 of worker-95add003
+2026-12-25T17:14:07.242Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.7a9e267a-5acf-4dfb-8b3f-cd1715b30e80 of worker-95add003
+2026-12-25T17:14:08.141Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.6e20f7ab-522d-4613-bd20-bf4f6dad303b of worker-95add003
+2026-12-25T17:14:08.717Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.e2736adb-a3aa-4280-bdcb-d4986aba91a8 of worker-95add003
+2026-12-25T17:14:34.067Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.3ce51eec-dba3-40a2-bef2-4c23f7298b97 of worker-95add003
+2026-12-25T17:14:45.331Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-95add003.c3db62f7-db1e-42c7-ab2e-ed998733521e of worker-95add003
+=== 2026-12-25T17:16:44.460Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:14:59.836Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:14:59.840Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:15:00.930Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:15:00.936Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:15:00.985Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 25 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:15:03.007Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-55d6c48e started with 12 slots
+2026-12-25T17:15:03.196Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.943 seconds (process running for 4.616)
+2026-12-25T17:15:18.302Z  WARN 1 --- [faas] [     virtual-94] com.example.faas.Worker                  : Trying a new sandbox for job 407edda1-9089-486d-b9c3-65462704f862, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:18.331Z  WARN 1 --- [faas] [    virtual-114] com.example.faas.Worker                  : Trying a new sandbox for job 2425ec90-2d57-4612-b206-159afee08052, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:18.716Z  WARN 1 --- [faas] [    virtual-107] com.example.faas.Worker                  : Trying a new sandbox for job 82a999a5-b09b-4572-b409-349f215c8126, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:18.921Z  WARN 1 --- [faas] [    virtual-115] com.example.faas.Worker                  : Trying a new sandbox for job bb7a43f9-1ac6-4226-abc7-48d54350ba8b, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:18.972Z  WARN 1 --- [faas] [    virtual-106] com.example.faas.Worker                  : Trying a new sandbox for job 1679f6c8-e103-4b9d-a526-110e67d97d3c, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:19.206Z  WARN 1 --- [faas] [    virtual-101] com.example.faas.Worker                  : Trying a new sandbox for job 0dc6055c-98a9-4f9e-ac3f-f69e95550275, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:19.289Z  WARN 1 --- [faas] [    virtual-108] com.example.faas.Worker                  : Trying a new sandbox for job a66b8ef6-58c3-40a0-bd2e-ab640334fb80, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:19.331Z  WARN 1 --- [faas] [    virtual-105] com.example.faas.Worker                  : Trying a new sandbox for job 58c16f06-e296-4713-8a46-39ec438daf9b, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:23.988Z ERROR 1 --- [faas] [     virtual-35] com.example.faas.Worker                  : Could not run job 82a999a5-b09b-4572-b409-349f215c8126, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:24.154Z ERROR 1 --- [faas] [     virtual-34] com.example.faas.Worker                  : Could not run job bb7a43f9-1ac6-4226-abc7-48d54350ba8b, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:24.755Z ERROR 1 --- [faas] [     virtual-40] com.example.faas.Worker                  : Could not run job 0dc6055c-98a9-4f9e-ac3f-f69e95550275, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:25.241Z ERROR 1 --- [faas] [     virtual-38] com.example.faas.Worker                  : Could not run job a66b8ef6-58c3-40a0-bd2e-ab640334fb80, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:25.256Z ERROR 1 --- [faas] [     virtual-31] com.example.faas.Worker                  : Could not run job 58c16f06-e296-4713-8a46-39ec438daf9b, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:25.321Z ERROR 1 --- [faas] [     virtual-33] com.example.faas.Worker                  : Could not run job 1679f6c8-e103-4b9d-a526-110e67d97d3c, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:15:41.869Z  WARN 1 --- [faas] [    virtual-242] com.example.faas.Worker                  : Trying a new sandbox for job 58c16f06-e296-4713-8a46-39ec438daf9b, attempt 2. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:42.165Z  WARN 1 --- [faas] [    virtual-241] com.example.faas.Worker                  : Trying a new sandbox for job 1679f6c8-e103-4b9d-a526-110e67d97d3c, attempt 2. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:51.070Z  WARN 1 --- [faas] [    virtual-294] com.example.faas.Worker                  : Trying a new sandbox for job 67557ff4-7228-4607-9af4-4bdefae10d5a, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:15:57.876Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.c6f9bf31-c5c5-4316-8531-d54422212eeb of worker-55d6c48e
+2026-12-25T17:15:59.763Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.260dcdba-f1cf-4937-b2f5-a8cafa4836f9 of worker-55d6c48e
+2026-12-25T17:16:01.248Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.3989df0f-5b6d-4866-8281-acd2393ae3d1 of worker-55d6c48e
+2026-12-25T17:16:02.173Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.ce27c023-0715-4621-9140-3647ed33ef5f of worker-55d6c48e
+2026-12-25T17:16:04.673Z  WARN 1 --- [faas] [    virtual-368] com.example.faas.Worker                  : Trying a new sandbox for job d6d97a41-3cfc-43d7-83e2-042fc23c70ff, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:09.891Z  WARN 1 --- [faas] [    virtual-386] com.example.faas.Worker                  : Trying a new sandbox for job ab38b433-c34f-4c06-a68b-34baa41d1c43, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:10.591Z  WARN 1 --- [faas] [    virtual-402] com.example.faas.Worker                  : Trying a new sandbox for job 94839934-7100-4cd4-895a-2e17cd68b1da, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:10.792Z  WARN 1 --- [faas] [    virtual-401] com.example.faas.Worker                  : Trying a new sandbox for job 281fcb1c-b851-4a3a-892e-6a1e5712ea33, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:10.935Z  WARN 1 --- [faas] [    virtual-400] com.example.faas.Worker                  : Trying a new sandbox for job bee7d58c-7897-4ca5-8c5d-fd898dc0b701, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:11.003Z  WARN 1 --- [faas] [    virtual-418] com.example.faas.Worker                  : Trying a new sandbox for job fb8a1b79-bc2a-4683-9668-5dd3d989bc72, attempt 1. Container failed at docker create: no answer from Docker within 5000 ms
+2026-12-25T17:16:11.400Z ERROR 1 --- [faas] [     virtual-41] com.example.faas.Worker                  : Could not run job d6d97a41-3cfc-43d7-83e2-042fc23c70ff, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker start: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.follow(Sandbox.java:199) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:188) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:16:16.244Z ERROR 1 --- [faas] [     virtual-36] com.example.faas.Worker                  : Could not run job bee7d58c-7897-4ca5-8c5d-fd898dc0b701, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:16:16.298Z ERROR 1 --- [faas] [     virtual-40] com.example.faas.Worker                  : Could not run job fb8a1b79-bc2a-4683-9668-5dd3d989bc72, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker create: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.create(Sandbox.java:256) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:181) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:16:16.735Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.14645997-0f81-44eb-b853-9180e6f06dbc of worker-55d6c48e
+2026-12-25T17:16:16.937Z  WARN 1 --- [faas] [    virtual-439] com.example.faas.Worker                  : Trying a new sandbox for job ac32716a-0247-46db-bc34-a70eb7dd19b0, attempt 1. Container failed at docker create: no answer from Docker within 5000 ms
+2026-12-25T17:16:17.073Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.a73fb78f-71de-4193-bb5b-1dedc16ce58b of worker-55d6c48e
+2026-12-25T17:16:17.289Z  WARN 1 --- [faas] [    virtual-425] com.example.faas.Worker                  : Trying a new sandbox for job d338a6a1-eaaa-408e-80ee-d9465584123c, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:16:17.348Z  WARN 1 --- [faas] [    virtual-444] com.example.faas.Worker                  : Trying a new sandbox for job 863939de-05e9-4ffa-95de-28fab8034d1e, attempt 1. Container failed at docker create: no answer from Docker within 5000 ms
+2026-12-25T17:16:17.619Z ERROR 1 --- [faas] [     virtual-32] com.example.faas.Worker                  : Could not run job ab38b433-c34f-4c06-a68b-34baa41d1c43, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker start: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.follow(Sandbox.java:199) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:188) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:16:18.041Z ERROR 1 --- [faas] [     virtual-31] com.example.faas.Worker                  : Could not run job 94839934-7100-4cd4-895a-2e17cd68b1da, attempt 1
+
+com.example.faas.SandboxException$NotStartedException: Container failed at docker start: no answer from Docker within 5000 ms
+	at com.example.faas.Sandbox$Attempt.follow(Sandbox.java:199) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox$Attempt.run(Sandbox.java:188) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.runOnce(Sandbox.java:122) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Sandbox.run(Sandbox.java:107) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.execute(Worker.java:182) ~[!/:0.0.1-SNAPSHOT]
+	at com.example.faas.Worker.lambda$run$1(Worker.java:156) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+	at java.base/java.lang.VirtualThread.run(Unknown Source) ~[na:na]
+
+2026-12-25T17:16:18.438Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.a56d0563-fe97-4280-bce9-f06e371d58a3 of worker-55d6c48e
+2026-12-25T17:16:20.681Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.e891764d-4caf-4ab0-a40c-1a1eae4f10ca of worker-55d6c48e
+2026-12-25T17:16:33.656Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.58beb286-05dc-4188-826f-223ec14dc0f9 of worker-55d6c48e
+2026-12-25T17:16:34.317Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-55d6c48e.c5aaf9e1-ee2c-4008-aaa8-5ed174ed3eca of worker-55d6c48e
+=== 2026-12-25T17:18:25.029Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:16:52.413Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:16:52.419Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:16:53.293Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:16:53.295Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:16:53.348Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 19 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:16:55.439Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-7d6b20eb started with 12 slots
+2026-12-25T17:16:55.603Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.65 seconds (process running for 4.222)
+2026-12-25T17:17:52.156Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.4bc772ff-1400-4086-b930-c862e976e038 of worker-7d6b20eb
+2026-12-25T17:17:54.125Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.addb68e0-73a0-48bf-a06d-93add8d56a1a of worker-7d6b20eb
+2026-12-25T17:17:54.459Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.b5fdb493-9f10-4b6b-abf6-8dada8ed68d5 of worker-7d6b20eb
+2026-12-25T17:18:09.545Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.7c479c42-fe63-436a-a72a-6659d49fe00e of worker-7d6b20eb
+2026-12-25T17:18:10.118Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.b2390034-23d4-4872-aa95-ecc371e166ce of worker-7d6b20eb
+2026-12-25T17:18:10.325Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.4a7af644-a34a-423f-878c-a5158e27836e of worker-7d6b20eb
+2026-12-25T17:18:10.549Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.f7cd0afb-391b-4322-96d8-544cdd684648 of worker-7d6b20eb
+2026-12-25T17:18:10.898Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.b354e9f3-b6e1-407a-8cab-5b314b2a3d50 of worker-7d6b20eb
+2026-12-25T17:18:22.348Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.bdf5f6c0-587e-4dfe-ae14-3e2cc927c452 of worker-7d6b20eb
+2026-12-25T17:18:22.539Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.16158dd6-ba0a-4bb9-9503-7f3ffeac4982 of worker-7d6b20eb
+2026-12-25T17:18:22.773Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-7d6b20eb.d6056e8e-2403-46d4-82ce-cec1597d7c15 of worker-7d6b20eb
+=== 2026-12-25T17:20:04.888Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:18:33.326Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:18:33.340Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:18:34.235Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:18:34.240Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:18:34.291Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 22 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:18:36.255Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-62be7e65 started with 12 slots
+2026-12-25T17:18:36.463Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.715 seconds (process running for 4.371)
+2026-12-25T17:19:20.744Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.231f6a96-dba3-4789-8f35-882cb30899b6 of worker-62be7e65
+2026-12-25T17:19:21.052Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.73436d75-9894-471c-957a-e373fea338eb of worker-62be7e65
+2026-12-25T17:19:21.256Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.4c6680a8-4f36-4694-b552-1cb36c0590a5 of worker-62be7e65
+2026-12-25T17:19:35.160Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.d41a55f5-16fa-4963-9487-16560933585b of worker-62be7e65
+2026-12-25T17:19:36.749Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.7a0eccba-7138-4ad3-aee2-7e245d645deb of worker-62be7e65
+2026-12-25T17:19:51.029Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.4dd4959d-1d5f-439d-8d96-2efacc5faec8 of worker-62be7e65
+2026-12-25T17:19:51.406Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-62be7e65.1ee0f3e3-0e1a-49e8-9583-79b73bb98ee8 of worker-62be7e65
+=== 2026-12-25T17:21:43.120Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:20:12.922Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:20:12.925Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:20:13.713Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:20:13.715Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:20:13.747Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 13 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:20:15.496Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-1773316f started with 12 slots
+2026-12-25T17:20:15.674Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.269 seconds (process running for 3.875)
+2026-12-25T17:20:29.560Z  WARN 1 --- [faas] [    virtual-100] com.example.faas.Worker                  : Trying a new sandbox for job 60604694-3a5e-4a39-bc58-3203adf405ed, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:20:29.603Z  WARN 1 --- [faas] [    virtual-102] com.example.faas.Worker                  : Trying a new sandbox for job 966a3ddd-6306-4492-b7f1-b2c690b1c5f8, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:20:41.096Z  WARN 1 --- [faas] [    virtual-191] com.example.faas.Worker                  : Trying a new sandbox for job 40fd6fd1-853d-4488-8fbb-61cf85f762d3, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:20:53.467Z  WARN 1 --- [faas] [    virtual-280] com.example.faas.Worker                  : Trying a new sandbox for job 4a508fbb-a6ff-4434-a15c-5c3caa310de5, attempt 1. Container failed at docker create: no answer from Docker within 5000 ms
+2026-12-25T17:20:54.775Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.af659129-0bd7-4bda-8b30-26c08410e226 of worker-1773316f
+2026-12-25T17:20:56.838Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.69c39aec-0d12-42b8-a26a-9a64d7c1d78f of worker-1773316f
+2026-12-25T17:20:58.854Z  WARN 1 --- [faas] [    virtual-293] com.example.faas.Worker                  : Trying a new sandbox for job 2c03b7ab-e5c7-43e4-8fea-c8ddbad2e5a2, attempt 1. Container failed at docker start: no answer from Docker within 5000 ms
+2026-12-25T17:21:22.353Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.abf4b48e-161d-4177-a2e1-c894cf43a82e of worker-1773316f
+2026-12-25T17:21:22.483Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.d8af2e66-3bce-492c-b5b6-a2c780d89225 of worker-1773316f
+2026-12-25T17:21:22.781Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.5cb27939-cadc-4a62-8f3f-3a8ba7f5fcd1 of worker-1773316f
+2026-12-25T17:21:34.779Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.dcb3ef7f-10d9-4039-83af-406b3c13701f of worker-1773316f
+2026-12-25T17:21:35.533Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-1773316f.8e1383d2-78af-4935-ba5e-882955a7988e of worker-1773316f
+=== 2026-12-25T17:23:23.610Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:21:51.137Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:21:51.143Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:21:51.910Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:21:51.912Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:21:51.945Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 14 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:21:53.619Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-a8b0707e started with 12 slots
+2026-12-25T17:21:53.790Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.135 seconds (process running for 3.791)
+2026-12-25T17:22:32.079Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.26550cdb-2bf7-49f9-912c-bf166b0a529d of worker-a8b0707e
+2026-12-25T17:22:33.999Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.1b96598c-a553-4d5d-81a2-55094929bcb6 of worker-a8b0707e
+2026-12-25T17:22:34.698Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.ac7aa265-6da3-4917-8983-1bbfdee505ae of worker-a8b0707e
+2026-12-25T17:22:48.348Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.28a6b368-a609-4572-a2c4-cbd27f059e8e of worker-a8b0707e
+2026-12-25T17:23:02.621Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.db0a4efd-a22b-4c1a-9a14-ea3e230c5b82 of worker-a8b0707e
+2026-12-25T17:23:04.951Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.7965002d-745e-4025-9762-b2e6a37b0622 of worker-a8b0707e
+2026-12-25T17:23:05.739Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.a5eede0b-4777-4869-b686-0a1cbfa69802 of worker-a8b0707e
+2026-12-25T17:23:06.097Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.d1a04f59-e3e8-4f63-91e7-cabe2cf30a57 of worker-a8b0707e
+2026-12-25T17:23:06.314Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-a8b0707e.57977d38-2f23-4d2e-ac74-d2aa04080d9f of worker-a8b0707e
+=== 2026-12-25T17:25:03.642Z
+.   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.1)
+
+2026-12-25T17:23:31.674Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Starting FaasApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app.jar started by root in /)
+2026-12-25T17:23:31.680Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T17:23:32.547Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-25T17:23:32.549Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-25T17:23:32.597Z  INFO 1 --- [faas] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 21 ms. Found 0 Redis repository interfaces.
+2026-12-25T17:23:34.184Z  INFO 1 --- [faas] [           main] com.example.faas.Worker                  : worker-6f4f70c5 started with 12 slots
+2026-12-25T17:23:34.417Z  INFO 1 --- [faas] [           main] com.example.faas.FaasApplication         : Started FaasApplication in 3.246 seconds (process running for 3.837)
+2026-12-25T17:24:01.448Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.08f76640-b659-45b1-bb61-5d758ee29f55 of worker-6f4f70c5
+2026-12-25T17:24:16.301Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.3c412f75-b46c-45ba-bdf1-7c0978719d3b of worker-6f4f70c5
+2026-12-25T17:24:29.755Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.053babe1-dbd0-4023-bc1f-d0e3c3501474 of worker-6f4f70c5
+2026-12-25T17:24:30.905Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.b99288bd-dcee-457d-bbbd-af58907f6620 of worker-6f4f70c5
+2026-12-25T17:24:31.867Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.92c3fd4f-5d0b-4bd5-a607-3c6d00ab6a25 of worker-6f4f70c5
+2026-12-25T17:24:46.303Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.6af38a32-3b89-4b2e-ad24-380789105116 of worker-6f4f70c5
+2026-12-25T17:24:46.572Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.f65a32c7-3953-489f-b68e-bdc19efb7866 of worker-6f4f70c5
+2026-12-25T17:24:46.861Z  INFO 1 --- [faas] [pool-3-thread-2] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.14afd3fb-fe3b-4422-b1c4-186705dc98e5 of worker-6f4f70c5
+2026-12-25T17:24:57.793Z  INFO 1 --- [faas] [pool-3-thread-1] com.example.faas.Sandbox                 : Removed leftover sandbox faas.worker-6f4f70c5.8635a037-f58a-433b-a247-341aee8c0578 of worker-6f4f70c5

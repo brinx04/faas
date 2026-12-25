@@ -43,6 +43,7 @@ public class JobStore {
     private static final String ABANDONED = "faas:abandoned:";
     private static final String TOTALS = "faas:totals:";
     private static final String WORKERS = "faas:workers";
+    private static final String SANDBOX_RETRIES = "faas:sandbox-retries";
     private static final int PREVIEW = 500;
 
     @SuppressWarnings("rawtypes")
@@ -216,6 +217,11 @@ public class JobStore {
         return redis.execute(RELEASE, List.of(), claim.jobId(), claim.entry(), claim.attempt()) == 1;
     }
 
+    /** @param step what Docker was doing when the first sandbox failed: create or start */
+    public void countSandboxRetry(String step) {
+        redis.opsForHash().increment(SANDBOX_RETRIES, step, 1);
+    }
+
     // ---- Worker presence
 
     /** @param running how many jobs it is running, or null when it is leaving */
@@ -238,8 +244,12 @@ public class JobStore {
     public record WorkerView(String id, int slots, int running) {
     }
 
-    /** @param yours about the caller's own jobs; everything else is about the whole service */
-    public record Metrics(Usage yours, long waiting, long running, List<WorkerView> workers, Storage storage) {
+    /**
+     * @param yours about the caller's own jobs; everything else is about the whole service
+     * @param sandboxRetries how often a sandbox had to be replaced because it did not start, by the step that failed
+     */
+    public record Metrics(Usage yours, long waiting, long running, List<WorkerView> workers, Storage storage,
+            Map<String, Long> sandboxRetries) {
     }
 
     /** @param active waiting and running jobs */
@@ -276,9 +286,14 @@ public class JobStore {
                 finished.put(status.name(), Long.parseLong(totals.getOrDefault(status.name(), "0")));
             }
         }
+        Map<String, String> retries = redis.<String, String>opsForHash().entries(SANDBOX_RETRIES);
+        Map<String, Long> sandboxRetries = new LinkedHashMap<>();
+        for (String step : List.of("create", "start")) {
+            sandboxRetries.put(step, Long.parseLong(retries.getOrDefault(step, "0")));
+        }
         return new Metrics(
                 new Usage(active == null ? 0 : Long.parseLong((String) active), limits.activePerKey(), finished),
-                Math.max(0, all - running), running, workers, storage());
+                Math.max(0, all - running), running, workers, storage(), sandboxRetries);
     }
 
     // ---- Helpers

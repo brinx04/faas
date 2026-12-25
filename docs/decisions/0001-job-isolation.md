@@ -23,7 +23,8 @@ One new container per job, never reused. gVisor can be switched on with `faas.sa
 - Source code arrives on stdin, so it never touches a command line or the host's disk.
 - Compiling also happens inside the container, because the compiler is reading untrusted input.
 - The result comes from the container's exit code and the worker's clock, not from anything the program prints.
-- Starting (30 s), compiling (20 s) and running (the job's own limit) are timed separately. The runner in the container signals when it has started and when it has compiled. Both signals come before any user code runs, so user code cannot fake them.
+- **A container that does not start is replaced once.** Docker sometimes hangs, so creating and starting may take 10 seconds each. The code is sent only after the runner says it has started, so replacing the container cannot run anything twice. If the second one fails too, the job waits for its lease to end and is tried again. The worker logs each replacement, and `/metrics` counts them.
+- Starting, compiling (20 s) and running (the job's own limit) are timed separately. The runner in the container signals when it has started and when it has compiled. Both signals come before any user code runs, so user code cannot fake them.
 - `timeout` runs as process 1 in the container and ends it 10 seconds after all three limits together, even if the server has died.
 - The container is created and started in two steps. Creating is always waited for, so the clean-up always has a container to remove.
 

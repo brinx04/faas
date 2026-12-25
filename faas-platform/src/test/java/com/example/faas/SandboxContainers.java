@@ -16,7 +16,11 @@ final class SandboxContainers {
     }
 
     static List<String> names() throws Exception {
-        return docker("ps", "--all", "--filter", "label=faas.sandbox=faas-test", "--format", "{{.Names}}")
+        return names("faas-test");
+    }
+
+    private static List<String> names(String group) throws Exception {
+        return docker("ps", "--all", "--filter", "label=faas.sandbox=" + group, "--format", "{{.Names}}")
                 .lines().toList();
     }
 
@@ -39,10 +43,14 @@ final class SandboxContainers {
     }
 
     static List<String> existing() throws Exception {
+        return existing("faas-test");
+    }
+
+    static List<String> existing(String group) throws Exception {
         // Removal finishes just after the result is stored, so allow it a moment.
         List<String> names = List.of();
         for (int i = 0; i < 40; i++) {
-            names = names();
+            names = names(group);
             if (names.isEmpty()) {
                 break;
             }
