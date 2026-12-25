@@ -13,9 +13,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param runtime container runtime, for example {@code runsc} for gVisor; empty for Docker's default
  * @param maxOutputBytes most that is kept of stdout, and separately of stderr
  * @param maxClassBytes most that the compiled classes of one function version may take up
- * @param startLimit how long creating and starting a container may each take before another one is tried. The slowest
- *     of 16,155 took 1.5 s, with 12 at once on 4 cores. Two of these for each of two containers must stay well below
- *     the 30 s that a caller of a function waits
+ * @param startLimit how long creating and starting a container may each take before another one is tried. On an
+ *     overloaded machine the slowest took 6.8 s, and a limit of 5 s replaced many that were only slow. One hang must
+ *     still leave time to answer the caller of a function, who waits 30 s. See docs/RESULTS.md
  * @param compileLimit how long compiling may take, separate from the program's own time limit
  */
 @ConfigurationProperties("faas.sandbox")
@@ -29,6 +29,6 @@ public record SandboxProperties(
         @DefaultValue("64") int processes,
         @DefaultValue("65536") int maxOutputBytes,
         @DefaultValue("524288") int maxClassBytes,
-        @DefaultValue("5s") Duration startLimit,
+        @DefaultValue("10s") Duration startLimit,
         @DefaultValue("20s") Duration compileLimit) {
 }

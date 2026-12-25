@@ -89,7 +89,7 @@ class HangingDockerTests {
 
         assertThat(dir.resolve(step + ".hung")).as("the step did hang").exists();
         assertThat(response.getStatus()).as("after " + took).isEqualTo(200);
-        assertThat(took).isLessThan(Duration.ofSeconds(15));
+        assertThat(took).isLessThan(Duration.ofSeconds(20));
         JsonNode answer = Json.parse(response.getContentAsString());
         assertThat(answer.get("result")).isEqualTo(Json.parse("7"));
         assertThat(store.find("me", answer.get("id").asString()).orElseThrow().attempts()).as("the worker kept the job").isEqualTo(1);
