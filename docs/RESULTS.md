@@ -396,4 +396,4 @@ A slower machine may need more. Too low a limit shows up as `sandboxRetries` in 
 
 **No hang happened in this run,** so the fix is shown to work only with a forced hang. At the earlier rate about two unanswered calls would have been expected, so seeing none does not prove that the original cause is gone.
 
-One of the ten parts failed before measuring, because Maven Central refused downloads with "429 Too Many Requests". It was started again, and its second try is the one counted.
+One of the ten parts failed before measuring, because a Maven download failed. It was started again, and its second try is the one counted.
