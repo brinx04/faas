@@ -1,0 +1,33 @@
+name: Run one benchmark
+description: Runs a script from bench/ and uploads its results, whatever happens
+inputs:
+  name:
+    description: Name of the results
+    required: true
+  command:
+    description: The script and its arguments. OUT stands for the results file
+    required: true
+  minutes:
+    description: The script is stopped after this long, which leaves time to upload what it saved
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"
+    - shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        COMMAND: ${{ inputs.command }}
+        MINUTES: ${{ inputs.minutes }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/results"
+        # Unquoted on purpose: the command is several words, and always comes from the workflow file.
+        timeout "${MINUTES}m" node ${COMMAND//OUT/$RUNNER_TEMP/results/$NAME.json} 2>&1 | tee "$RUNNER_TEMP/results/$NAME.log"
+    - if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}-attempt-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/results
+        if-no-files-found: error

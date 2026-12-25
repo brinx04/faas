@@ -1,6 +1,7 @@
 // Shared helpers for the benchmark scripts. Needs Node 20+, git and Docker.
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import os from "node:os";
 import { promisify } from "node:util";
 
@@ -84,6 +85,31 @@ export function requireFreeMemory(gb = 4) {
   if (free < gb) throw new Error(`only ${free.toFixed(1)} GB of memory is free, and ${gb} GB is needed`);
   return +free.toFixed(1);
 }
+
+/**
+ * Runs some work while checking memory every second, and fails at once if too little is free.
+ * Returns what the work returned, with the least memory seen.
+ */
+export async function whileMemoryLasts(work, gb = 4) {
+  let least = requireFreeMemory(gb), timer;
+  const low = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      least = Math.min(least, os.freemem() / 2 ** 30);
+      if (least >= gb) return;
+      clearInterval(timer);
+      // The abandoned work will fail when its server is removed. That is expected.
+      process.on("unhandledRejection", () => {});
+      reject(new Error(`stopped because free memory fell to ${least.toFixed(2)} GB, and ${gb} GB is needed`));
+    }, 1000);
+  });
+  try { return { ...await Promise.race([work(), low]), leastFreeGb: +least.toFixed(2) }; } finally { clearInterval(timer); }
+}
+
+/** Prints the results so far, or keeps them in a file, so that a stopped test loses nothing. */
+export const saver = (file) => (results, last = false) => {
+  if (file) writeFileSync(file, JSON.stringify(results));
+  else if (last) console.log(JSON.stringify(results));
+};
 
 /** Starts this checkout with Docker Compose and empty data. */
 export async function startCurrent(only = {}) {
@@ -236,6 +262,11 @@ export async function environment(commit = BASELINE_COMMIT.slice(0, 7)) {
   return {
     date: new Date().toISOString(),
     commit,
+    ...(process.env.GITHUB_RUN_ID && {
+      runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+      runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT), job: process.env.GITHUB_JOB, checkedOut: process.env.GITHUB_SHA,
+    }),
+    loadGenerator: "on the same machine",
     cpu: os.cpus()[0].model.trim(),
     logicalCpus: os.cpus().length,
     hostMemoryGb: +(os.totalmem() / 2 ** 30).toFixed(1),

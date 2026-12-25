@@ -1,0 +1,110 @@
+name: Benchmarks
+
+# Starts only by hand. There is no concurrency group, so nothing cancels a run that has started.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Each job has a machine of its own, and machines differ. Compare versions only within one job,
+# where they alternate. The load generator shares the machine with the service.
+# The groups run in order, and a failed job does not stop the next group. Results are saved after
+# every run and uploaded even if the job fails.
+jobs:
+  # The highest steady rate with p95 under 2 seconds and every result correct, with 4 slots.
+  steady:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: jobs, options: "--find=1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7,8" }
+          - { kind: calls, options: "--kind=call --find=4,6,8,10,12,14,16,18,20,22,24,26,28,30" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # older versions are built from history
+      - uses: ./.github/actions/benchmark
+        with:
+          name: steady-${{ matrix.kind }}
+          command: bench/load.mjs --version=current ${{ matrix.options }} --runs=5 --seconds=60 --out=OUT
+          minutes: "160"
+
+  worker-kills:
+    needs: steady
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # older versions are built from history
+      - uses: ./.github/actions/benchmark
+        with:
+          name: worker-kills
+          command: bench/crash.mjs 20 OUT
+          minutes: "35"
+
+  delay:
+    needs: worker-kills
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # older versions are built from history
+      - uses: ./.github/actions/benchmark
+        with:
+          name: delay
+          command: bench/fairness.mjs 3 60 OUT
+          minutes: "50"
+
+  redis:
+    needs: delay
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { clients: 10 }
+          - { clients: 50 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # older versions are built from history
+      - uses: ./.github/actions/benchmark
+        with:
+          name: redis-${{ matrix.clients }}-clients
+          command: bench/load.mjs --version=isolated,current,everysec --levels=${{ matrix.clients }} --runs=5 --seconds=60 --out=OUT
+          minutes: "80"
+
+  slots:
+    needs: redis
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: jobs, options: "" }
+          - { kind: calls, options: "--kind=call" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # older versions are built from history
+      - uses: ./.github/actions/benchmark
+        with:
+          name: slots-${{ matrix.kind }}
+          command: bench/load.mjs --version=slots4,slots8,slots12 --levels=24 --runs=5 --seconds=60 ${{ matrix.options }} --out=OUT
+          minutes: "80"

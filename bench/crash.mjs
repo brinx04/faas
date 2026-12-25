@@ -1,6 +1,6 @@
 // Kills the only worker without warning while jobs are waiting, starting, compiling and
-// running, starts it again, and checks every accepted job.   node bench/crash.mjs [trials=20]
-import { startCurrent, compose, docker, sandboxes, program, sleep, environment, currentCommit } from "./lib.mjs";
+// running, starts it again, and checks every accepted job.   node bench/crash.mjs [trials=20] [file to save in after every trial]
+import { startCurrent, compose, docker, sandboxes, program, sleep, environment, currentCommit, whileMemoryLasts, saver } from "./lib.mjs";
 
 const TRIALS = Number(process.argv[2] ?? 20);
 const GIVE_UP_MS = 90_000;
@@ -17,9 +17,11 @@ const server = await startCurrent();
 const env = await environment(currentCommit());
 const worker = await compose("ps", "--quiet", "worker");
 const rows = [];
-let accepted = 0;
+let accepted = 0, recorded, problem;
+const save = saver(process.argv[3]);
+const results = () => ({ env, accepted, recorded, ...(problem && { problem }), rows });
 try {
-  for (let trial = 1; trial <= TRIALS; trial++) {
+  for (let trial = 1; trial <= TRIALS; trial++) await whileMemoryLasts(async () => {
     const names = Object.keys(kinds);
     const jobs = await Promise.all(Array.from({ length: 9 }, async (_, i) => {
       const kind = names[(i + trial) % 3], text = `t${trial}-${i}`;
@@ -53,15 +55,18 @@ try {
       trial, accepted: jobs.length, waitingAtKill: jobs.filter((j) => j.atKill === "QUEUED").length,
       runningAtKill: interrupted.size, kindsRunningAtKill: jobs.filter((j) => interrupted.has(j.id)).map((j) => j.kind),
       sandboxesRunningAfterKill: left,
-      lost: jobs.filter((j) => j.end.status !== "COMPLETED" || j.end.output !== `${j.text}\n`).length,
-      startedMoreThanOnce: jobs.filter((j) => j.end.attempts > 1).length,
+      lost: jobs.filter((j) => !j.end || j.end.status !== "COMPLETED").length,
+      wrong: jobs.filter((j) => j.end?.status === "COMPLETED" && j.end.output !== `${j.text}\n`).length,
+      startedMoreThanOnce: jobs.filter((j) => j.end?.attempts > 1).length,
       firstRestartMs: restartedMs, interruptedAllDoneMs: recoveredMs, sandboxesLeft,
     };
     rows.push(row);
     console.error(JSON.stringify(row));
+    save(results());
     await server.ready();
-  }
-  const recorded = (await server.metrics()).yours.finished;
+  });
+  recorded = (await server.metrics()).yours.finished;
   console.error("accepted", accepted, "recorded", JSON.stringify(recorded));
-  console.log(JSON.stringify({ env, accepted, recorded, rows }, null, 1));
-} finally { await server.stop(); }
+} catch (e) { problem = e.message; console.error(`stopped: ${problem}`); } finally { await server.stop(); }
+save(results(), true);
+process.exit(problem ? 1 : 0);
