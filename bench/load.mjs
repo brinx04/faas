@@ -85,7 +85,7 @@ async function drive(server, test, seconds) {
     const job = { due, expected: `${text}\n` };
     jobs.push(job);
     if (CALLS) {
-      try { job.result = await server.call("bench", text); } catch (e) { job.result = { status: e.message.slice(0, 60) }; }
+      try { job.result = await server.call("bench", text); } catch (e) { job.problem = `${e.message} ${e.cause?.code ?? ""}`.trim().slice(0, 80); job.result = {}; }
       if (job.result === null) { job.refused = true; return; }
       if (job.result.status !== "QUEUED" && job.result.status !== "RUNNING") job.finished = performance.now();
       job.expected = JSON.stringify([text]);
@@ -147,7 +147,7 @@ async function drive(server, test, seconds) {
   const finite = (ms) => (Number.isFinite(ms) ? ms : null);
   const statuses = {};
   for (const j of jobs) {
-    const s = j.refused ? "REFUSED" : j.finished === undefined ? "UNFINISHED" : j.result.status;
+    const s = j.refused ? "REFUSED" : j.problem ?? (j.finished === undefined ? "UNFINISHED" : j.result.status);
     statuses[s] = (statuses[s] ?? 0) + 1;
   }
   const stage = (pick) => percentile(jobs.filter((j) => j.correct).map((j) => pick(j.result))
