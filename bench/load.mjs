@@ -4,6 +4,8 @@
 //   node bench/load.mjs --version=legacy,isolated,current     alternates the versions, run by run
 //   node bench/load.mjs --version=current --rates=0.5,1,2      jobs per second, sent on a fixed schedule
 //   node bench/load.mjs --version=current --burst=1000
+//   node bench/load.mjs --version=current --find=1,1.5,2,2.5   finds the highest of these rates that is fast enough
+//   Add --out=file.json to save after every run.
 //   node bench/load.mjs --version=current --rates=2,4 --kind=call    calls a deployed function instead
 //
 // Rules, the same for every version:
@@ -14,7 +16,7 @@
 //   percentiles treat them as infinitely slow, so a percentile that lands on one is null.
 // - With --rates, latency runs from the moment a job was due to be sent, so a slow
 //   server cannot make itself look better by delaying the client.
-import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, requireFreeMemory, ISOLATED_COMMIT }
+import { buildLegacy, buildIsolated, startLegacy, startIsolated, startCurrent, program, sleep, environment, currentCommit, percentile, whileMemoryLasts, saver, ISOLATED_COMMIT }
   from "./lib.mjs";
 
 const options = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
@@ -170,7 +172,8 @@ async function drive(server, test, seconds) {
   };
 }
 
-if (!TESTS.length) throw new Error("give at least one of --levels, --rates or --burst");
+const FIND = numbers(options.find);
+if (!TESTS.length && !FIND.length) throw new Error("give at least one of --levels, --rates, --burst or --find");
 if (VERSIONS.includes("legacy")) buildLegacy();
 if (VERSIONS.includes("isolated")) buildIsolated();
 const start = { legacy: () => startLegacy("faas-bench-load", 18200),
@@ -183,24 +186,53 @@ const start = { legacy: () => startLegacy("faas-bench-load", 18200),
   everysec: () => startCurrent({ FAAS_REDIS_FSYNC: "everysec" }) };
 const env = await environment(VERSIONS.map((v) => ({ legacy: "5eb6580", isolated: ISOLATED_COMMIT })[v] ?? currentCommit()).join(", "));
 const rows = [];
-let problem;
-try {
-for (const test of TESTS) {
-  for (let run = 1; run <= RUNS; run++) {
-    for (const version of VERSIONS) {
-      const server = await start[version]();
-      let freeGb;
-      try {
-        if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
-        for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
-        freeGb = requireFreeMemory();
-        const row = { version, test: test.name, run, freeGb, ...await drive(server, test, SECONDS) };
-        rows.push(row);
-        console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
-      } finally { await server.stop(); }
-    }
-  }
+let problem, found;
+const save = saver(options.out);
+const results = () => ({ env, slots: SLOTS, options, ...(problem && { problem }), ...(found !== undefined && { found }), rows });
+
+async function measure(version, test, run, seconds, extra = {}) {
+  const server = await start[version]();
+  try {
+    const row = { version, test: test.name, run, ...extra, ...await whileMemoryLasts(async () => {
+      if (CALLS) await server.deploy("bench", `public class Main { public static String handle(String input) { return "[" + input + "]"; } }`);
+      for (let i = 0; i < WARM_UP_JOBS; i++) await drive(server, { burst: 1 }, 0);
+      return drive(server, test, seconds);
+    }) };
+    rows.push(row);
+    console.error(JSON.stringify({ ...row, latenciesMs: undefined }));
+    save(results());
+    return row;
+  } finally { await server.stop(); }
 }
+
+/** Fast enough: every job correct, and 95% of them done within 2 seconds of being due. */
+const good = (row) => row.failed === 0 && row.p95 !== null && row.p95 < 2000;
+
+/**
+ * Finds the highest rate that is good in every run. One 20-second probe per rate says where to
+ * begin. Only the full runs decide, and the rate above the answer always gets full runs too.
+ */
+async function find(version) {
+  const rate = (i) => ({ name: `${FIND[i]} per second`, rate: FIND[i] });
+  let probe = 0;
+  while (probe < FIND.length && good(await measure(version, rate(probe), 0, 20, { probe: true }))) probe++;
+  const passes = async (i) => {
+    let all = true;
+    for (let run = 1; run <= RUNS; run++) all = good(await measure(version, rate(i), run, SECONDS)) && all;
+    return all;
+  };
+  let i = Math.max(0, probe - 1);
+  if (await passes(i)) {
+    while (i + 1 < FIND.length && await passes(i + 1)) i++;
+    return { rate: FIND[i], nextRateFailed: i + 1 < FIND.length };
+  }
+  while (--i >= 0) if (await passes(i)) return { rate: FIND[i], nextRateFailed: true };
+  return { rate: null, nextRateFailed: true };
+}
+
+try {
+  if (FIND.length) for (const version of VERSIONS) found = { ...found, [version]: await find(version) };
+  for (const test of TESTS) for (let run = 1; run <= RUNS; run++) for (const version of VERSIONS) await measure(version, test, run, SECONDS);
 } catch (e) { problem = e.message; console.error(`stopped: ${problem}`); }
-console.log(JSON.stringify({ env, options, ...(problem && { problem }), rows }));
+save(results(), true);
 process.exit(problem ? 1 : 0);
