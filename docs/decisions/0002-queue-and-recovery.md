@@ -14,6 +14,13 @@ Jobs and results lived in the server's memory. A restart lost all of them, and n
 - **The queue holds at most 1,000 waiting and running jobs.** After that, submitting returns 429.
 - **Redis writes to disk before it answers** (`appendfsync always`) and never evicts. The speed cost of this has not been measured.
 
+## Sharing the worker slots
+One key may have at most 3 jobs running or next in line, one fewer than the 4 worker slots. The rest wait in that key's own line. With a limit of 4, one key's slow jobs could hold every slot and make everyone else wait.
+
+- **The cost:** a key that is alone cannot use the last slot, which stays empty.
+- **Why not lend the last slot out?** It could only be given back by stopping a running job, which wastes the work already done.
+- The limit is a fixed number, so change it together with the number of slots.
+
 ## Storage
 Added because Redis could fill up: results were kept for 24 hours with no limit on their total size, and a full Redis also stopped workers from saving results and renewing leases.
 

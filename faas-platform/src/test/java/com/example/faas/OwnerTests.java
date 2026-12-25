@@ -8,6 +8,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import com.example.faas.JobStore.Claim;
@@ -89,6 +91,22 @@ class OwnerTests {
         assertThat(take().jobId()).isEqualTo(first.get(2));
         finish(two, "");
         assertThat(take().jobId()).isEqualTo(first.get(3));
+    }
+
+    @Test
+    void withTheDefaultsOneOwnerCannotHoldEverySlot() {
+        Binder nothingSet = new Binder(new MapConfigurationPropertySource());
+        int slots = nothingSet.bindOrCreate("faas.worker", WorkerProperties.class).slots();
+        store = TestRedis.store(redis, nothingSet.bindOrCreate("faas.jobs", JobLimits.class));
+        for (int i = 0; i < 3 * slots; i++) {
+            submit(A);
+        }
+        for (int i = 0; i < slots - 1; i++) {
+            take();
+        }
+        assertThat(store.take("w", LEASE, 3)).as("the last slot stays free").isEmpty();
+        String other = submit(B);
+        assertThat(take().jobId()).as("starts at once").isEqualTo(other);
     }
 
     @Test

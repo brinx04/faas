@@ -2,8 +2,8 @@
 // error if anything ends differently from what is expected here.
 //   node bench/attacks.mjs [times=10] [part of an attack's name]
 process.env.FAAS_ACTIVE_PER_KEY ??= "100";
-process.env.FAAS_IN_QUEUE_PER_KEY ??= "4";
-const { startCurrent, currentClient, addKey, sandboxes, program, sleep, environment, currentCommit, percentile, API_PORT } =
+process.env.FAAS_IN_QUEUE_PER_KEY ??= "3";
+const { startCurrent, currentClient, addKey, sandboxes, program, slowCompile, sleep, environment, currentCommit, percentile, API_PORT } =
   await import("./lib.mjs");
 
 const TIMES = Number(process.argv[2] ?? 10);
@@ -47,9 +47,7 @@ const JOBS = {
   "fake the runner's signals": [inMain(`System.out.write('R'); System.out.write('S'); System.out.write('R'); System.out.flush();`), ["COMPLETED"], (j) => j.output === "RSR"],
   "compiler: memory": [`public class Main { static final String A0 = "${"x".repeat(1000)}"; ${Array.from({ length: 30 }, (_, i) => `static final String A${i + 1} = A${i} + A${i};`).join(" ")}
     public static void main(String[] a) {} }`, ["COMPILE_ERROR"], (j) => /OutOfMemoryError|out of resources/.test(j.error)],
-// Working out one common type for these 500 values keeps the compiler busy for more than 30 seconds.
-  "compiler: time": [`import java.util.*; public class Main { static <K, V> Map.Entry<K, V> e(K k, V v) { return null; } static <T> List<T> l(T... t) { return null; }
-    public static void main(String[] a) { String s = ""; Object o = l(${Array.from({ length: 500 }, (_, i) => ["e(1,s)", "e(s,1)", "e(1L,s)", "e(s,1.0)"][i % 4]).join(",")}); } }`, ["COMPILE_ERROR"], (j) => /took longer than/.test(j.error)],
+  "compiler: time": [slowCompile, ["COMPILE_ERROR"], (j) => /took longer than/.test(j.error)],
 };
 
 const service = await startCurrent();
